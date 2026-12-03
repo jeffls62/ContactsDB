@@ -2,12 +2,12 @@ import { useCallback, useEffect, useState } from 'react';
 import { api } from '../../ui-shared/api';
 import { useDataChanged } from '../../ui-shared/dataEvents';
 import { PHONE_FORMATS, type PhoneFormat } from '../../core/phone';
-import { reportError, toast } from '../App';
+import { openDialog, reportError, toast } from '../App';
 import type { UpdateState } from '../../ui-shared/api';
 
 export function SettingsScreen() {
   const [format, setFormat] = useState<PhoneFormat | null>(null);
-  const [info, setInfo] = useState<{ importedFrom: string | null; importedAt: string | null; count: number } | null>(null);
+  const [info, setInfo] = useState<{ importedFrom: string | null; importedAt: string | null; count: number; held: number } | null>(null);
   const [salesOn, setSalesOn] = useState<boolean | null>(null);
   const [folder, setFolder] = useState<string | null>(null);
   const desktop = window.contactsApp?.dataFolder ? window.contactsApp : null;
@@ -25,7 +25,7 @@ export function SettingsScreen() {
   };
   const load = useCallback(() => {
     void api.settings().then((s) => { setFormat(s.phone_format); setSalesOn(s.sales_territories); });
-    void Promise.all([api.appInfo(), api.countContacts()]).then(([a, count]) => setInfo({ ...a, count }));
+    void Promise.all([api.appInfo(), api.countContacts(), api.countHeld()]).then(([a, count, held]) => setInfo({ ...a, count, held }));
   }, []);
   useEffect(load, [load]);
   useDataChanged(load);
@@ -57,7 +57,7 @@ export function SettingsScreen() {
       <div className="panel">
         <h3 style={{ marginTop: 0 }}>Sales reps and territories</h3>
         <label className="inline">
-          <input type="checkbox" aria-label="Use sales reps and territories" checked={!!salesOn} onChange={(e) => void api.setSalesTerritories(e.target.checked).then(() => setSalesOn(e.target.checked)).catch(reportError)} />
+          <input type="checkbox" aria-label="Use sales reps and territories" checked={!!salesOn} onChange={(e) => { const on = e.target.checked; setSalesOn(on); void api.setSalesTerritories(on).catch((err) => { setSalesOn(!on); reportError(err); }); }} />
           Use sales reps and territories
         </label>
         <p className="hint">
@@ -91,6 +91,13 @@ export function SettingsScreen() {
             {info.importedFrom ? `Imported from ${info.importedFrom}${info.importedAt ? ` on ${new Date(info.importedAt).toLocaleDateString()}` : ''}.` : 'Not imported from a file.'}
           </p>
         )}
+        <div className="inline" style={{ flexWrap: 'wrap' }}>
+          <button className="btn" onClick={() => openDialog('import-contacts')}>Import Contacts…</button>
+          <button className="btn" onClick={() => openDialog('import-territories')}>Import Territories…</button>
+          <button className="btn" disabled={!info?.held} onClick={() => openDialog('duplicates')}>Duplicates to Review{info?.held ? ` (${info.held})` : ''}…</button>
+          <button className="btn" onClick={() => openDialog('export-contacts')}>Export All Contacts…</button>
+          <button className="btn" onClick={() => openDialog('export-territories')}>Export Territories…</button>
+        </div>
         <p className="hint">Backups: a copy is made every time the app starts (File → Back Up Now for an extra one; File → Restore from Backup to go back). Address lookups use the free US Census Bureau geocoder.</p>
       </div>
     </div>

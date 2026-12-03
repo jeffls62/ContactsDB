@@ -296,6 +296,186 @@ const CHECKS: [string, (p: Page) => Promise<void>][] = [
     expectEq(await p.getByRole('table', { name: 'Email addresses' }).count(), 0, 'fixed email dropped off');
   }],
 
+  ['turning sales reps and territories off hides the rep fields; County and Check Address stay', async (p) => {
+    await p.getByRole('button', { name: 'Settings' }).click();
+    await p.getByLabel('Use sales reps and territories').uncheck();
+    await p.waitForTimeout(300);
+    expectEq(await p.getByRole('button', { name: 'Types', exact: true }).count(), 1, 'tab is Types');
+    expectEq(await p.getByRole('button', { name: 'Types & Territories' }).count(), 0, 'old tab name gone');
+    await p.getByRole('button', { name: 'Contacts', exact: true }).click();
+    await openContact(p, 'Priya Raman');
+    expectEq(await p.locator('#f-rep').count(), 0, 'no Sales Rep field');
+    expectEq(await field(p, 'County').inputValue(), 'Allen', 'county stays');
+    expectEq(await p.getByRole('button', { name: 'Check Address' }).count(), 1, 'Check Address stays');
+    await p.getByRole('button', { name: 'Email Export' }).click();
+    expectEq(await p.getByLabel('Sales rep', { exact: true }).count(), 0, 'no rep filter');
+    await p.getByRole('button', { name: 'Types', exact: true }).click();
+    expectEq(await p.getByRole('table', { name: 'Salespeople' }).count(), 0, 'no Salespeople table');
+    expectEq(await p.getByText('Sales Rep by County').count(), 0, 'no territory table');
+    await p.getByRole('button', { name: 'Settings' }).click();
+    await p.getByLabel('Use sales reps and territories').check();
+    await p.waitForTimeout(300);
+    await p.getByRole('button', { name: 'Types & Territories' }).click();
+    await p.getByRole('table', { name: 'Salespeople' }).waitFor();
+  }],
+
+  ['Salespeople: name and email are kept and shown next to the initials in the Sales Rep box', async (p) => {
+    await p.getByRole('button', { name: 'Types & Territories' }).click();
+    await typeInto(p, 'KLM name', 'Kim Lee');
+    await typeInto(p, 'KLM email', 'kim.lee@example.com');
+    await p.getByRole('button', { name: 'Contacts', exact: true }).click();
+    await openContact(p, 'Priya Raman');
+    expectEq(await p.locator('#f-rep option:checked').textContent(), 'KLM – Kim Lee', 'label in the box');
+  }],
+
+  ['territories: add a county by hand and delete it again', async (p) => {
+    await p.getByRole('button', { name: 'Types & Territories' }).click();
+    await p.getByLabel('New county state').fill('ky');
+    await p.getByLabel('New county name').fill('Warren County');
+    await p.getByLabel('New county rep').selectOption('ABE');
+    await p.getByRole('button', { name: 'Add', exact: true }).last().click();
+    await p.getByLabel('Search territories').fill('Warren');
+    await p.getByRole('button', { name: 'Delete WARREN County, KY' }).waitFor();
+    p.once('dialog', (d) => void d.accept());
+    await p.getByRole('button', { name: 'Delete WARREN County, KY' }).click();
+    await p.waitForTimeout(300);
+    expectEq(await p.getByRole('button', { name: 'Delete WARREN County, KY' }).count(), 0, 'deleted');
+    await p.keyboard.press('Control+z');
+    await p.waitForTimeout(300);
+    expectEq(await p.getByRole('button', { name: 'Delete WARREN County, KY' }).count(), 1, 'back after undo');
+  }],
+
+  ['import from CSV: columns matched, cleaned preview, list, report; the duplicate is merged field by field; Undo', async (p) => {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'contacts-e2e-csv-'));
+    const file = path.join(dir, 'new-people.csv');
+    fs.writeFileSync(file, [
+      'Company,E-mail,First Name,Last Name,Job Title,Zip Code,State,Phone',
+      'Harbor Example Foam,eve.test@harbor-example.com,Eve,Test,Buyer,2134,MA,617 555 0177',
+      'Brightline Plastics,Dana.Whitfield@Brightline-Example.com,Dana,Whitfield,Director of Purchasing,,,',
+    ].join('\n'));
+    await p.getByRole('button', { name: 'Settings' }).click();
+    await p.getByRole('button', { name: 'Import Contacts…' }).click();
+    const d = p.getByRole('dialog');
+    await d.getByLabel('File to import').setInputFiles(file);
+    await d.getByRole('table', { name: 'Column matching' }).waitFor();
+    expectEq(await d.getByLabel('Match Zip Code').inputValue(), 'zip', 'Zip Code matched to ZIP');
+    expectEq(await d.getByLabel('Match E-mail').inputValue(), 'email', 'E-mail matched to Email');
+    expectEq(await d.getByLabel('Match Job Title').inputValue(), 'title', 'Job Title matched to Title');
+    await d.getByLabel('Preset name').fill('Test headings');
+    await d.getByRole('button', { name: 'Save as Preset' }).click();
+    await p.waitForTimeout(300);
+    expectEq(await d.getByLabel('Saved preset').locator('option', { hasText: 'Test headings' }).count(), 1, 'preset saved');
+    await d.getByRole('button', { name: 'Preview' }).click();
+    const prev = d.getByRole('table', { name: 'Import preview' });
+    await prev.waitFor();
+    expectEq((await prev.textContent())!.includes('02134'), true, 'ZIP leading zero restored');
+    expectEq((await prev.textContent())!.includes('617-555-0177'), true, 'phone formatted');
+    await d.getByText('1 duplicates (same email)').waitFor();
+    await d.getByRole('button', { name: 'Next' }).click();
+    await d.getByLabel('Add them to a new list').check().catch(async () => { await d.getByText('Add them to a new list').click(); });
+    await d.getByLabel('New list name').fill('Spring Show');
+    await d.getByRole('button', { name: 'Import', exact: true }).click();
+    const report = d.getByRole('status', { name: 'Import report' });
+    await report.waitFor();
+    expectEq((await report.textContent())!.includes('1 contacts added'), true, 'one added');
+    expectEq((await report.textContent())!.includes('1 duplicates held'), true, 'one held');
+    await d.getByRole('button', { name: 'Review Duplicates…' }).click();
+    const sbs = p.getByRole('table', { name: 'Side by side' });
+    await sbs.waitFor();
+    await p.getByLabel('Title: use imported').check();
+    await p.getByRole('button', { name: 'Merge' }).click();
+    await p.waitForTimeout(500);
+    await p.getByRole('button', { name: 'Contacts', exact: true }).click();
+    await openContact(p, 'Dana Whitfield');
+    expectEq(await field(p, 'Title').inputValue(), 'Director of Purchasing', 'merged title');
+    expectEq(await field(p, 'Cell Phone').inputValue(), '937-555-0199', 'other fields kept');
+    expectEq(await p.getByLabel('In list Spring Show').isChecked(), true, 'Dana is in the new list');
+    await openContact(p, 'Eve Test');
+    expectEq(await field(p, 'ZIP').inputValue(), '02134', 'saved ZIP');
+    // One Undo for the merge, one for the import
+    await p.keyboard.press('Control+z');
+    await p.keyboard.press('Control+z');
+    await p.waitForTimeout(500);
+    expectEq(await p.getByRole('option').filter({ hasText: 'Eve Test' }).count(), 0, 'import undone');
+  }],
+
+  ['distribution lists: warning when Marketing Opt Out disagrees, confirmation names the lists, export by list', async (p) => {
+    // Tom Becker is in "Ohio Customers" (sample list). Opting him out of everything shows the warning.
+    await openContact(p, 'Tom Becker');
+    await p.getByLabel('Marketing Opt Out').click();
+    await p.waitForTimeout(400);
+    const warn = 'Opted out of all marketing: not sent from this list, whatever the list setting';
+    await p.getByRole('note').filter({ hasText: warn }).first().waitFor();
+    await p.getByRole('button', { name: 'Distribution Lists' }).click();
+    await p.getByRole('table', { name: 'Members' }).waitFor();
+    await p.getByText('1 member opted out of all marketing').waitFor();
+    await p.getByRole('table', { name: 'Members' }).getByText(warn).waitFor();
+    // Turning it off names the lists that will start sending
+    await p.getByRole('button', { name: 'Contacts', exact: true }).click();
+    await openContact(p, 'Tom Becker');
+    let asked = '';
+    p.once('dialog', (dlg) => { asked = dlg.message(); void dlg.accept(); });
+    await p.getByLabel('Marketing Opt Out').click();
+    await p.waitForTimeout(400);
+    expectEq(asked.includes('Ohio Customers'), true, 'confirmation names the list');
+    expectEq(await p.getByRole('note').filter({ hasText: warn }).count(), 0, 'warning gone');
+    // Email Export by list
+    await p.getByRole('button', { name: 'Email Export' }).click();
+    await p.getByRole('button', { name: 'Any date' }).click();
+    await p.getByLabel('List Ohio Customers').check();
+    await p.waitForTimeout(400);
+    const emails = await p.locator('table.data tbody td:first-child').allTextContents();
+    expectEq(emails.includes('tbecker@riverbend-example.com'), true, 'Tom is in the Ohio list');
+    expectEq(emails.includes('ltanner@bluegrass-example.com'), false, 'a Kentucky contact is not');
+  }],
+
+  ['distribution lists: create, add contacts from the contacts list, per-list opt-out, delete and Undo', async (p) => {
+    await p.getByRole('button', { name: 'Distribution Lists' }).click();
+    await p.getByLabel('New list name').fill('Trade Show');
+    await p.getByRole('button', { name: 'New', exact: true }).click();
+    await p.getByRole('heading', { name: 'Trade Show' }).waitFor();
+    await p.getByRole('button', { name: 'Contacts', exact: true }).click();
+    await p.getByLabel('Search contacts').fill('brightline');
+    await p.waitForTimeout(400);
+    await p.getByLabel('Select Dana Whitfield').check();
+    await p.getByLabel('Select Ray Okafor').check();
+    await p.getByRole('button', { name: 'Add to List…' }).click();
+    await p.getByRole('dialog').getByLabel('List').selectOption({ label: 'Trade Show (0)' });
+    await p.getByRole('dialog').getByRole('button', { name: 'Add', exact: true }).click();
+    await p.waitForTimeout(400);
+    await p.getByRole('button', { name: 'Distribution Lists' }).click();
+    await p.getByRole('table', { name: 'Lists' }).getByRole('cell', { name: 'Trade Show', exact: true }).click();
+    await p.getByRole('table', { name: 'Members' }).waitFor();
+    await p.waitForTimeout(300);
+    expectEq(await p.getByRole('table', { name: 'Members' }).locator('tbody tr').count(), 2, 'two members');
+    await p.getByLabel('Dana Whitfield opted out of Trade Show').click();
+    await p.waitForTimeout(300);
+    await p.getByText('1 would be sent mail').waitFor();
+    // Add all matching: everyone in Ohio
+    await p.getByRole('button', { name: 'Add All Matching…' }).click();
+    await p.getByRole('dialog').getByLabel('State').fill('OH');
+    await p.getByRole('dialog').getByText('4 contacts match').waitFor();
+    await p.getByRole('dialog').getByRole('button', { name: /^Add 4/ }).click();
+    await p.waitForTimeout(400);
+    // Delete the list (asks, says how many members), then Undo
+    p.once('dialog', (d) => { expectEq(d.message().includes('members'), true, 'delete says how many'); void d.accept(); });
+    await p.getByRole('button', { name: 'Delete', exact: true }).click();
+    await p.waitForTimeout(400);
+    expectEq(await p.getByRole('table', { name: 'Lists' }).getByRole('cell', { name: 'Trade Show', exact: true }).count(), 0, 'list deleted');
+    await p.keyboard.press('Control+z');
+    await p.waitForTimeout(400);
+    expectEq(await p.getByRole('table', { name: 'Lists' }).getByRole('cell', { name: 'Trade Show', exact: true }).count(), 1, 'list back after undo');
+  }],
+
+  ['export all contacts as CSV', async (p) => {
+    await p.getByRole('button', { name: 'Settings' }).click();
+    await p.getByRole('button', { name: 'Export All Contacts…' }).click();
+    const [dl] = await Promise.all([p.waitForEvent('download'), p.getByRole('button', { name: 'CSV (.csv)' }).click()]);
+    const csv = fs.readFileSync((await dl.path())!, 'utf8');
+    expectEq(csv.includes('Company'), true, 'has a header');
+    expectEq(csv.includes('dana.whitfield@brightline-example.com'), true, 'has contacts');
+  }],
+
   ['delete asks first and can be undone', async (p) => {
     await openContact(p, 'Jo Price');
     p.once('dialog', (d) => void d.accept());
