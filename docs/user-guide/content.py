@@ -18,7 +18,7 @@ body.append('__LOF__')
 # ==================================================================================
 h1('Introduction, Objective', 'intro')
 blocks([
-    ('Introduction', 'Contacts is a desktop application that keeps the company\'s list of customer contacts: the people, their companies and addresses, the county and sales rep for each address, and the email lists for marketing blasts. It replaces the Contact Database in Microsoft Access.'),
+    ('Introduction', 'Contacts is a desktop application that keeps the company\'s list of customer contacts: the people, their companies and addresses, the county and sales rep for each address, and the email lists for marketing blasts.'),
     ('Purpose of this Document', 'The purpose of this document is to explain how to use Contacts for the everyday tasks, and where to find the detailed steps for each one.'),
     ('Objectives', ['The objectives of this application are to:', ('bullets', [
         'Keep one accurate list of customer contacts, with every phone number in the same format.',
@@ -27,7 +27,7 @@ blocks([
         'Build email lists for marketing blasts that never include anyone who opted out.',
         'Catch mistakes as they are typed, and list any that are already in the data.',
     ])]),
-    ('Scope', 'The scope of this document covers the operation and use of Contacts, including installing it, moving the data over from the Access version, and keeping it up to date.'),
+    ('Scope', 'The scope of this document covers the operation and use of Contacts, including installing it, bringing in contacts from Excel or CSV files, distribution lists, and keeping it up to date.'),
     ('Application Notes', [('bullets', [
         'Every change is saved as soon as you leave a field. There is no Save button.',
         'Any change can be reversed with **Undo** (see [[data|How Contacts Keeps the Data]]).',
@@ -60,7 +60,7 @@ blocks([
     ], T2)]),
     ('Menus and Buttons', [('bullets', [
         '**↶ Undo** and **↷ Redo** (top right) reverse and re-apply changes.',
-        '**File**: Import from Access…, Back Up Now, Restore from Backup…, Open Data Folder, Move Database Folder…, Exit.',
+        '**File**: Import Contacts…, Import Territories…, Duplicates to Review…, Export All Contacts…, Export Territories…, Back Up Now, Restore from Backup…, Open Data Folder, Move Database Folder…, Exit.',
         '**Help**: User Guide (this document, **F1**) and About Contacts. **Edit** and **View**: copy and paste, and zoom.',
     ])]),
 ])
@@ -145,15 +145,22 @@ blocks([
         ['[[export|Exporting Email Addresses]]', 'Pick by date, rep, state or type; save a CSV.'],
         ['[[checkdata|Checking the Data]]', 'Every problem in the data, to fix one by one.'],
     ], TS)]),
+    ('Distribution Lists', [('table', ['Task', 'Summary'], [
+        ['[[createlist|Creating a List]]', 'A named group of contacts.'],
+        ['[[addtolist|Adding Contacts to a List]]', 'By hand, from the Contacts tab, or all that match.'],
+        ['[[optoutlist|Opting Out of a List]]', 'One list, or all marketing.'],
+        ['[[exportlist|Exporting a List]]', 'The addresses of one or more lists.'],
+    ], TS)]),
     ('Lists and Settings', [('table', ['Task', 'Summary'], [
         ['[[types|Managing Types]]', 'Add, rename or delete types of work.'],
         ['[[salespeople|Managing Salespeople]]', 'Add initials, or mark someone inactive.'],
         ['[[countyrep|Changing a County\'s Sales Rep]]', 'Give a county a different rep.'],
+        ['[[salesswitch|Turning Sales Reps and Territories On or Off]]', 'Use sales reps, or leave them out.'],
         ['[[phoneformat|Choosing the Phone Number Format]]', 'How every phone number is written.'],
     ], TS)]),
     ('Installing and Looking After the Data', [('table', ['Task', 'Summary'], [
         ['[[install|Installing Contacts]]', 'Setup program, data folder, first import.'],
-        ['[[importing|Importing from the Access Database]]', 'Load a new export from Access.'],
+        ['[[importing|Importing Contacts from Excel or CSV]]', 'Bring in a spreadsheet of contacts.'],
         ['[[updates|Getting Updates]]', 'New versions install themselves.'],
         ['[[move|Moving the Database]]', 'Put the data on another folder or drive.'],
         ['[[backups|Backing Up and Restoring]]', 'Extra backups; going back to one.'],
@@ -342,7 +349,7 @@ blocks([
         ['Could not be matched', 'Check the street and ZIP, or type the county by hand.'],
         ['No internet connection', 'Try again later, or type the county by hand.'],
     ], T2)]),
-    ('Notes', 'The words next to **County** show where it came from: from Access, from the street address (Census), from the ZIP code, or typed in.'),
+    ('Notes', 'The words next to **County** show where it came from: imported from a file, from the street address (Census), from the ZIP code, or typed in.'),
 ])
 
 h2('Marking a Contact as Opted Out', 'optout')
@@ -415,7 +422,7 @@ blocks([
     ])]),
     ('Check Data Tab', 'See [[fig-checkdata|The Check Data Tab]]: one group per kind of problem, each row a contact.'),
     ('Kinds of Problem', [('table', ['Kind', 'Meaning'], [
-        ['Email, phone, ZIP, state', 'A value that does not look right (saved anyway, or from Access).'],
+        ['Email, phone, ZIP, state', 'A value that does not look right (saved anyway, or from an imported file).'],
         ['Same email on more than one contact', 'A shared mailbox (fine) or a duplicate contact.'],
         ['No county, no sales rep', 'In the states with sales territories: the address needs checking.'],
         ['County not in the territory list', 'Usually a misspelled county; the likely one is suggested.'],
@@ -425,6 +432,70 @@ blocks([
 ])
 
 # ==================================================================================
+screen_page('The Distribution Lists Tab', 'dlists.png', 'fig-dlists')
+h1('Distribution Lists', 'dlists')
+blocks([
+    ('Introduction', 'A distribution list is a named group of contacts, filled by hand, for a mailing. A contact can be in any number of lists. The **Distribution Lists** tab shows the lists and the members of the chosen one.'),
+    ('Sections', [('table', ['Section Title', 'Description'], [
+        ['[[createlist|Creating a List]]', 'New, rename, duplicate and delete.'],
+        ['[[addtolist|Adding Contacts to a List]]', 'One by one, several at once, or all that match.'],
+        ['[[optoutlist|Opting Out of a List]]', 'A contact\'s own opt-out for one list.'],
+        ['[[exportlist|Exporting a List]]', 'The addresses of one or more lists.'],
+    ], T2)]),
+])
+
+h2('Creating a List', 'createlist')
+blocks([
+    ('Introduction', 'See [[fig-dlists|The Distribution Lists Tab]]. Lists are made and kept on the **Distribution Lists** tab.'),
+    ('Creating', [('steps', [
+        ('Click the **Distribution Lists** tab, type a name in **New list name**, and click **New**.', 'The list is added and chosen.'),
+    ])]),
+    ('Changing a List', [('bullets', [
+        '**Rename** changes the name; **Duplicate** makes a copy with the same members.',
+        '**Delete** says how many members the list has and asks first. The contacts are not deleted. **↶ Undo** brings the list back.',
+    ])]),
+])
+
+h2('Adding Contacts to a List', 'addtolist')
+blocks([
+    ('Introduction', 'Contacts can be added from the Distribution Lists tab, from the Contacts tab, from an import, or on the contact itself.'),
+    ('From the Distribution Lists Tab', [('steps', [
+        ('Choose the list and click **Add Contacts…**. Search, tick the contacts and click **Add**.', 'The contacts are members.'),
+        ('Or click **Add All Matching…**, fill in a sales rep, state, type or date, and click **Add**.', 'Every matching contact is added once. The list does not follow the filter later.'),
+    ])]),
+    ('From the Contacts Tab', [('steps', [
+        ('Tick the contacts in the list on the left, and click **Add to List…**.', 'A window asks for the list.'),
+        ('Choose the list and click **Add**.', 'The contacts are added.'),
+    ])]),
+    ('On a Contact', 'Tick the lists in the **Lists** box of the contact. An import can also add every imported contact to a list (see [[importing|Importing Contacts from Excel or CSV]]).'),
+])
+
+h2('Opting Out of a List', 'optoutlist')
+blocks([
+    ('Introduction', 'A member can be opted out of one list without leaving the others. This is separate from **Marketing Opt Out**, which covers every list.'),
+    ('Opting Out', [('steps', [
+        ('On the **Distribution Lists** tab, tick **Opted out of this list** on the member\'s row (or tick it under **Lists** on the contact).', 'The member is not sent mail from this list.'),
+    ])]),
+    ('Rules', [('bullets', [
+        'When a contact is added to a list, the list opt-out starts as a copy of **Marketing Opt Out**.',
+        '**Marketing Opt Out** always wins: a contact opted out of all marketing is not sent mail from any list.',
+        'If **Marketing Opt Out** is on but the list opt-out is off, a warning says so: "Opted out of all marketing: not sent from this list, whatever the list setting". The list shows "n members opted out of all marketing". Nothing is changed automatically.',
+        'Turning **Marketing Opt Out** off asks first, and names the lists that will start sending.',
+    ])]),
+])
+
+h2('Exporting a List', 'exportlist')
+blocks([
+    ('Introduction', 'The **Email Export** tab can limit the addresses to the members of one or more lists.'),
+    ('Exporting', [('steps', [
+        ('Click the **Email Export** tab and tick the lists under **Lists**.', 'Only members of those lists are shown. Duplicate addresses are removed.'),
+        ('Click **Save as CSV…** or **Copy Addresses**.', 'The addresses are saved or copied.'),
+    ])]),
+    ('Rules', [('bullets', [
+        'Anyone opted out of the list, or of all marketing, is left out.',
+    ])]),
+])
+
 screen_page('The Types & Territories Tab', 'lists.png', 'fig-lists')
 h1('Lists and Settings', 'lists')
 blocks([
@@ -456,7 +527,7 @@ blocks([
 
 h2('Managing Salespeople', 'salespeople')
 blocks([
-    ('Introduction', 'The **Salespeople** list holds each salesperson\'s initials and whether they are active. The **Sales Rep** box on a contact offers active salespeople only.'),
+    ('Introduction', 'The **Salespeople** list holds each salesperson\'s initials, optionally their name and email, and whether they are active. The boxes show "KLM – Kim Lee". The **Sales Rep** box on a contact offers active salespeople only.'),
     ('Adding a Salesperson', [('steps', [
         ('On the **Types & Territories** tab, type the initials in the box under **Salespeople**.', 'The **Add** button is available.'),
         ('Click **Add**.', 'The initials are added, active.'),
@@ -478,6 +549,10 @@ blocks([
         ('On the **Types & Territories** tab, type the county, state, ZIP or rep in the search box above **Sales Rep by County**.', 'The matching rows are listed.'),
         ('In the **Sales Rep** column, choose the new rep for the county.', 'A message confirms how many ZIP codes now have that rep.'),
     ])]),
+    ('Adding or Deleting a County', [('steps', [
+        ('Under the table, type the state, county and (optionally) a ZIP and rep, and click **Add**.', 'The county is added to the list.'),
+        ('To remove a county, click **Delete county** on its row and confirm.', 'Every ZIP row of the county is removed. **↶ Undo** brings it back.'),
+    ])]),
     ('Rules', [('bullets', [
         'Contacts already in the county keep their sales rep. Change those contacts if they should move too.',
         'Contacts whose rep differs from their county\'s are listed on **Check Data**.',
@@ -485,6 +560,19 @@ blocks([
 ])
 
 screen_page('The Settings Tab', 'settings.png', 'fig-settings')
+h2('Turning Sales Reps and Territories On or Off', 'salesswitch')
+blocks([
+    ('Introduction', 'Sales reps and territories are optional. Turn them off if you do not assign contacts to salespeople.'),
+    ('Changing It', [('steps', [
+        ('Click the **Settings** tab and untick **Use sales reps and territories** (or tick it).', 'The screens change at once.'),
+    ])]),
+    ('When It Is Off', [('bullets', [
+        'The **Sales Rep** field, the rep filter in **Email Export**, and the Salespeople and Sales Rep by County tables are hidden; the tab is called **Types**.',
+        '**County** and **Check Address** stay. County and rep checks are skipped.',
+        'Nothing is deleted: turning it on again shows everything.',
+    ])]),
+])
+
 h2('Choosing the Phone Number Format', 'phoneformat')
 blocks([
     ('Introduction', 'Every phone number is stored in one format, however it is typed or pasted. The format is chosen on the **Settings** tab.'),
@@ -507,10 +595,13 @@ blocks([
 # ==================================================================================
 h1('Installing and Looking After the Data', 'setup')
 blocks([
-    ('Introduction', 'This section covers installing Contacts, importing the data from Access, updates, and the database and its backups.'),
+    ('Introduction', 'This section covers installing Contacts, importing contacts and territories, exporting everything, updates, and the database and its backups.'),
     ('Sections', [('table', ['Section Title', 'Description'], [
         ['[[install|Installing Contacts]]', 'The setup program and the first start.'],
-        ['[[importing|Importing from the Access Database]]', 'Loading the data from Access.'],
+        ['[[importing|Importing Contacts from Excel or CSV]]', 'Bringing in a spreadsheet of contacts.'],
+        ['[[duplicates|Reviewing Duplicates]]', 'Deciding what to do with imported contacts that are already there.'],
+        ['[[importterr|Importing Territories]]', 'Loading the Sales Rep by County table.'],
+        ['[[exportall|Exporting Everything]]', 'All contacts or the territory table, as Excel or CSV.'],
         ['[[updates|Getting Updates]]', 'How new versions arrive.'],
         ['[[move|Moving the Database]]', 'Putting the data on another drive or folder.'],
         ['[[backups|Backing Up and Restoring]]', 'Extra backups, and going back to one.'],
@@ -532,8 +623,8 @@ blocks([
     ])]),
     ('Starting the First Time', [('steps', [
         ('Start **Contacts** from the desktop or the Start menu.', 'Contacts asks "Where should Contacts keep its data?".'),
-        ('Click **Choose a Folder…** and pick the folder (any drive), or click **Use …Documents\\Contacts**.', 'The message "Contacts has no data yet" appears.'),
-        ('Click **Import from Access…** and continue with [[importing|Importing from the Access Database]].', 'The contacts are loaded.'),
+        ('Click **Choose a Folder…** and pick the folder (any drive), or click **Use …Documents\\Contacts**.', 'The message "Contacts has no data yet. How would you like to start?" appears.'),
+        ('Choose **Import from Excel or CSV…** and continue with [[importing|Importing Contacts from Excel or CSV]]; or **Try It with Sample Data** (made-up contacts to explore); or **Start with an Empty List**.', 'The contacts are loaded, or the empty list opens.'),
     ])]),
     ('Notes', [('bullets', [
         'The "Windows protected your PC" message appears because the setup program is not signed. It appears only once.',
@@ -541,26 +632,70 @@ blocks([
     ])]),
 ])
 
-h2('Importing from the Access Database', 'importing')
+screen_page('Matching the Columns of a File', 'import-match.png', 'fig-importmatch')
+h2('Importing Contacts from Excel or CSV', 'importing')
 blocks([
-    ('Introduction', 'The import loads the contacts, types and Sales Rep by County list from an export of the Access Contact Database. It replaces all the data in Contacts.'),
-    ('Before Starting', 'Make the export in Access with the export script (**ExportEverything**), and zip the folder it creates.'),
+    ('Introduction', 'The import brings contacts from an Excel workbook (.xlsx) or a CSV file into Contacts. You match the file\'s columns to Contacts fields; every value is cleaned the same way as when typed. A backup is made first, and one **↶ Undo** reverses the whole import.'),
+    ('Before Starting', 'The first row of the file should hold the column headings. Old .xls files must be saved as .xlsx or .csv in Excel first.'),
     ('Importing', [('steps', [
-        ('Click **File → Import from Access…**.', 'A file window opens.'),
-        ('Choose the export .zip file and click **Open**.', 'If Contacts already has data, it asks to confirm replacing it.'),
-        ('Click **Replace all data**.', 'A backup is made, then the data is imported.'),
-        ('Read the result and click **OK** (or **Open full report**).', 'The Contacts tab shows the imported contacts.'),
+        ('Click **File → Import Contacts…** (or **Import Contacts…** on the **Settings** tab).', 'The import window opens.'),
+        ('Choose the file. If it is a workbook with several sheets, click the sheet to import.', 'See [[fig-importmatch|Matching the Columns of a File]]: each column is matched by its heading.'),
+        ('Check the matching. Change any column that is wrong, or choose **— don\'t import —**. To reuse the matching later, type a name and click **Save as Preset**.', 'A saved preset is offered in **Saved preset** for files with the same headings.'),
+        ('Click **Preview**.', 'The first rows are shown as they will be saved, with duplicates and values to look at marked.'),
+        ('Click **Next**. Choose **Add to what is there** (or **Replace everything**), and, if wanted, a distribution list to put the imported contacts in.', 'The options are set.'),
+        ('Click **Import**.', 'The report shows how many contacts were added and how many duplicates were held.'),
     ])]),
     ('What the Import Fixes', [('bullets', [
-        'Phone numbers in the standard format; emails trimmed and in lower case; type names trimmed.',
-        'ZIP codes that lost their leading zero in Access (New Jersey, New England) get it back.',
-        'Invisible characters copied into emails are removed.',
+        'Phone numbers in the standard format; emails trimmed and in lower case; extra spaces and invisible characters removed.',
+        'ZIP codes that lost their leading zero in Excel (New Jersey, New England) get it back.',
+        'Types and lists that do not exist yet are created; sales reps\' initials are added to the salespeople.',
     ])]),
     ('Rules', [('bullets', [
-        'Everything changed in Contacts since the last import is replaced. Make changes in Access until the final import.',
-        'The settings and the salespeople\'s Active ticks are kept.',
-        'Records the import could not fix are listed in the report; **Check Data** lists them too.',
+        'A row with the same email as a contact already in Contacts is not saved: it is held. See [[duplicates|Reviewing Duplicates]].',
+        'A column named **Lists** (names separated by semicolons) puts each contact in those lists.',
+        'The full report is saved in **Import reports** in the data folder; **Check Data** lists values that need a look.',
     ])]),
+])
+
+screen_page('Duplicates to Review', 'duplicates.png', 'fig-duplicates')
+h2('Reviewing Duplicates', 'duplicates')
+blocks([
+    ('Introduction', 'Imported rows whose email is already on a contact wait in a holding table until each is decided. Nothing is lost while they wait.'),
+    ('Reviewing', [('steps', [
+        ('Click **File → Duplicates to Review…** (or **Review Duplicates…** in the import report).', 'See [[fig-duplicates|Duplicates to Review]]: the existing contact and the imported row side by side.'),
+        ('Click **Keep Existing**, **Use Imported**, **Fill Blanks** or **Keep Both**.', 'The duplicate is settled and the next one is shown.'),
+        ('To choose field by field, pick the value to keep on each row, then click **Merge**.', 'The contact gets the chosen values; types are combined and lists are added.'),
+        ('To give the same answer to all remaining duplicates, tick **Apply to all remaining** before a simple choice.', 'Every held row is settled the same way.'),
+    ])]),
+    ('Rules', [('bullets', [
+        'Each decision is one **↶ Undo** step.',
+        'Merge is for one duplicate at a time. It is not offered with **Apply to all remaining**.',
+        'If either contact is opted out of marketing, the result is.',
+    ])]),
+])
+
+h2('Importing Territories', 'importterr')
+blocks([
+    ('Introduction', 'The Sales Rep by County table can be loaded from an Excel or CSV file with the columns State, County, Sales Rep and, optionally, ZIP.'),
+    ('Importing', [('steps', [
+        ('Click **File → Import Territories…**.', 'The import window opens.'),
+        ('Choose the file, check the column matching, and click **Next**.', 'The options appear.'),
+        ('Choose **Add to what is there** or **Replace everything**, and click **Import**.', 'The report shows how many rows were added and how many reps changed.'),
+    ])]),
+    ('Rules', [('bullets', [
+        'Importing territories turns on **Use sales reps and territories** in **Settings**.',
+        'With no territories, the county and rep checks are skipped.',
+    ])]),
+])
+
+h2('Exporting Everything', 'exportall')
+blocks([
+    ('Introduction', 'All contacts, or the whole territory table, can be saved as an Excel or CSV file, for a copy or for another program.'),
+    ('Exporting', [('steps', [
+        ('Click **File → Export All Contacts…** (or **Export Territories…**).', 'A window asks for the format.'),
+        ('Click **Excel (.xlsx)** or **CSV (.csv)**.', 'The file is saved by the browser\'s download.'),
+    ])]),
+    ('Note', 'The contacts file includes each contact\'s types and lists, and has a Sales Rep column only when sales reps and territories are on.'),
 ])
 
 h2('Getting Updates', 'updates')

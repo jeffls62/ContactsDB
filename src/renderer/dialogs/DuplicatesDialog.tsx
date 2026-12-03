@@ -109,7 +109,7 @@ export function DuplicatesDialog({ onClose }: { onClose: () => void }) {
                 {(['existing', 'imported'] as const).map((side) => (
                   <td key={side}>
                     <label className="inline">
-                      <input type="radio" name={`pick-${f}`} aria-label={`${label}: use ${side}`} disabled={same} checked={pick[f] === side || same} onChange={() => setPick({ ...pick, [f]: side })} />
+                      <input type="radio" name={`pick-${f}`} aria-label={`${label}: use ${side}`} disabled={same || (side === 'imported' && String(im[f] ?? '') === '')} checked={pick[f] === side || same} onChange={() => setPick({ ...pick, [f]: side })} />
                       {String((side === 'existing' ? ex : im)[f] ?? '') || <span className="hint">(blank)</span>}
                     </label>
                   </td>

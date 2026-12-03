@@ -5,6 +5,7 @@
 // so this script stops if the server has any other data (such as a copy of the real data).
 // Browser: set CHROME_PATH, or it looks for Chrome/Chromium/Edge in the usual places.
 import fs from 'node:fs';
+import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { chromium } from 'playwright-core';
@@ -148,6 +149,34 @@ await tab('Settings');
 await p.getByText('Database location').waitFor();
 await w(1200);
 await p.screenshot({ path: shot('settings.png'), fullPage: true });
+
+// 13. Distribution Lists
+await tab('Distribution Lists');
+await p.getByRole('table', { name: 'Members' }).waitFor();
+await p.screenshot({ path: shot('dlists.png') });
+
+// 14. Import: the column matching, then the duplicate review (made-up file)
+const csv = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'contacts-guide-csv-')), 'new-contacts.csv');
+fs.writeFileSync(csv, [
+  'Company,E-mail,First Name,Last Name,Job Title,Zip Code,State,Phone',
+  'Harbor Example Foam,eve.test@harbor-example.com,Eve,Test,Buyer,2134,MA,617 555 0177',
+  'Brightline Plastics,Dana.Whitfield@Brightline-Example.com,Dana,Whitfield,Director of Purchasing,,,',
+].join('\n'));
+await tab('Settings');
+await p.getByRole('button', { name: 'Import Contacts…' }).click();
+await p.getByLabel('File to import').setInputFiles(csv);
+await p.getByRole('table', { name: 'Column matching' }).waitFor();
+await w();
+await p.getByRole('dialog').screenshot({ path: shot('import-match.png') });
+await p.getByRole('button', { name: 'Preview' }).click();
+await p.getByRole('table', { name: 'Import preview' }).waitFor();
+await p.getByRole('button', { name: 'Next' }).click();
+await p.getByRole('button', { name: 'Import', exact: true }).click();
+await p.getByRole('status', { name: 'Import report' }).waitFor();
+await p.getByRole('button', { name: 'Review Duplicates…' }).click();
+await p.getByRole('table', { name: 'Side by side' }).waitFor();
+await w();
+await p.getByRole('dialog').screenshot({ path: shot('duplicates.png') });
 
 await b.close();
 console.log('Screenshots written to', OUT);

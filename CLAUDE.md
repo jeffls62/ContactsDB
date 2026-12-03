@@ -10,28 +10,20 @@ repository.
   check (US Census), email export, types and territories, salespeople, settings, undo, backups, data
   folder chosen on first start and moved in Settings, doubtful values asked about on entry, Check Data,
   automatic updates from this repository's Releases, user guide (Help → User Guide).
-- **0.2.0 in progress (branch `0.2.0-wip`)** — core, API, desktop menus and unit tests are done (88 pass):
-  Excel/CSV import with presets and preview (`src/core/import/`), shared cleaning (`src/core/clean.ts`),
-  held duplicates and resolve, distribution lists (`src/core/lists.ts`), territory import and hand edits,
-  export of all contacts/territories (`src/core/exportAll.ts`), sample data through the import
-  (`src/core/sample.ts`), first-start dialog. The Access importer is gone.
-  Also done: **sales reps and territories are optional** (setting `sales_territories`, migration 4: on
-  for databases that already use them, off for new ones; turned on by the sample data, a territory
-  import, or a contact import with sales reps). When off: no rep from the address lookup, no county/rep
-  checks, no Sales Rep column in exports. Nothing is deleted. Salespeople have an optional real name and
-  email; `repLabel()` gives "KLM – Kim Lee".
-- **Still to do for 0.2.0** (renderer has none of the new features yet):
-  - Settings: "Sales reps and territories" switch (`api.setSalesTerritories`). When off, hide the
-    Sales Rep field, the rep filter in Email Export, the Salespeople and Sales Rep by County panels
-    (tab "Types & Territories" becomes "Types"); keep County and Check Address. Use `repLabel` in every
-    rep box; Name/Email columns in the Salespeople table (`api.setSalespersonDetails`).
-  - Import wizard (file → sheet → match columns/presets → preview → options → report), duplicates
-    review with field-by-field merge, Distribution Lists tab (`'dlists'`), contact Lists field and the
-    opt-out warnings/confirmation, Contacts multi-select → Add to list, Email Export list filter,
-    territory import/add/delete UI, export downloads, the `onMenu` listener (declare it in
-    `src/ui-shared/api.ts`), county source label 'access'/'import' → "imported".
-  - e2e checks, user guide (`content.py`), README, version (probably 1.0.0: the owner decides), drop
-    the unused adm-zip dependency.
+- **0.2.0 (branch `0.2.0-wip`)** — core, API, desktop menus, renderer, unit tests (88) and e2e checks are done:
+  Excel/CSV import with presets and preview (`src/core/import/`, wizard in `src/renderer/dialogs/ImportDialog.tsx`),
+  shared cleaning (`src/core/clean.ts`), held duplicates and field-by-field merge (`DuplicatesDialog.tsx`),
+  distribution lists (`src/core/lists.ts`, tab `'dlists'` = `DistributionListsScreen.tsx`, Lists field and
+  opt-out warnings on the contact screen, Contacts multi-select → Add to List, Email Export list filter),
+  territory import / add / delete county, export of all contacts/territories (`ExportDialog.tsx`), sample
+  data through the import (`src/core/sample.ts`), first-start dialog. The Access importer is gone.
+  **Sales reps and territories are optional** (setting `sales_territories`, Settings switch; `useSettings()`
+  in the renderer). When off: no Sales Rep field, rep filter, Salespeople / Sales Rep by County panels (tab
+  "Types"), no county/rep checks; County and Check Address stay. Salespeople have a name and email;
+  `repLabel()` gives "KLM – Kim Lee". Dialogs are opened by `openDialog()` in `App.tsx` (File menu via
+  `window.contactsApp.onMenu`, and buttons in Settings → Data, which is also how the browser checks open them).
+  User guide rebuilt for all of it (version still 0.1.6: the owner decides the release number).
+- **Left**: owner's real-data check of the import and lists, version number, merge to `main`.
 
 ## Planned (next version)
 
@@ -100,7 +92,7 @@ repository.
   `scripts/ci/release.sh` upload there (`test/updates-config.test.ts` keeps them in step). Windows and
   AppImage install themselves; .deb/Arch/.rpm are told. The workflow uses its own token.
 - `src/main/` — Electron main process: IPC, menus, import, backup/restore, About.
-- `src/renderer/` — React screens: Contacts (+ SignatureDialog), Email Export, Check Data, Types & Territories, Settings.
+- `src/renderer/` — React screens: Contacts (+ SignatureDialog), Distribution Lists, Email Export, Check Data, Types (& Territories), Settings; `dialogs/` (import wizard, duplicates, export, add to list).
 - `src/ui-shared/` — API client (IPC in the app, HTTP from the browser test server) and data-change events.
 - Browser test server: `CONTACTS_DB=<file> npx vite` serves the API at `/__contacts_api/<method>`
   (`vite.devApi.mts`); `CONTACTS_FAKE_CENSUS=1` answers address lookups from a made-up reply.
