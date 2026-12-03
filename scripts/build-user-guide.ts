@@ -2,7 +2,7 @@
 //
 //   npm run user-guide
 //
-// 1. Creates the made-up sample data (e2e/fixture.ts) in a temporary folder.
+// 1. Creates the made-up sample data (src/core/sample.ts) in a temporary folder.
 // 2. Starts the browser test server on it and takes the screenshots (docs/user-guide/screenshots.mjs).
 // 3. Builds docs/Contacts-User-Guide.docx and docs/Contacts-User-Guide.pdf (docs/user-guide/build.py).
 //
@@ -14,9 +14,8 @@ import os from 'node:os';
 import path from 'node:path';
 import { createServer } from 'vite';
 import { openDatabase } from '../src/core/db';
-import { readExport } from '../src/core/import/readExport';
-import { importAccessExport } from '../src/core/import/importAccess';
-import { writeFixtureExport } from '../e2e/fixture';
+import { loadSampleData } from '../src/core/sample';
+import { setMeta } from '../src/core/db';
 
 const ROOT = path.resolve(__dirname, '..');
 const GUIDE = path.join(ROOT, 'docs', 'user-guide');
@@ -35,7 +34,8 @@ async function main() {
   try {
     const dbFile = path.join(tmp, 'contacts.db');
     const db = openDatabase(dbFile);
-    importAccessExport(db, readExport(writeFixtureExport(tmp)), SAMPLE_LABEL);
+    loadSampleData(db);
+    setMeta(db, 'imported_from', SAMPLE_LABEL);
     db.close();
 
     process.env.CONTACTS_DB = dbFile;

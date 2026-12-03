@@ -2,6 +2,7 @@
 // plus each ZIP code's county as a fallback when the address cannot be looked up.
 import type { DB } from './db';
 import { activeInitials, checkRep } from './salespeople';
+import { UserError } from './errors';
 
 /** "St. Joseph County", "Saint Joseph", "ST JOSEPH" and "StJoseph" all compare as "stjoseph"; "La Porte" = "LaPorte". */
 const normCounty = (c: string) =>
@@ -84,3 +85,29 @@ export function closestCounty(db: DB, state: string, county: string): string | n
   }
   return best ? titleCounty(best.name) : null;
 }
+
+/** Adds a county by hand (one row; a ZIP is optional). */
+export function addTerritory(db: DB, t: { zip?: string; state: string; county: string; sales_rep?: string }): number {
+  const state = t.state.trim().toUpperCase();
+  const county = t.county.trim().replace(/\s+county$/i, '');
+  const zip = (t.zip ?? '').trim();
+  if (!/^[A-Z]{2}$/.test(state)) throw new UserError('State must be its 2-letter code, e.g. OH.');
+  if (!county) throw new UserError('County cannot be empty.');
+  if (zip && !/^\d{5}$/.test(zip)) throw new UserError('ZIP must be 5 digits (or left empty).');
+  if (db.prepare(`SELECT 1 FROM territories WHERE zip = ? AND state = ? AND ${SQL_COUNTY} = ?`).get(zip, state, normCounty(county))) {
+    throw new UserError(`${titleCounty(county)} County, ${state}${zip ? ` (${zip})` : ''} is already in the list.`);
+  }
+  return Number(db.prepare('INSERT INTO territories(zip, state, county, sales_rep) VALUES (?, ?, ?, ?)').run(zip, state, county.toUpperCase(), checkRep(db, t.sales_rep ?? '')).lastInsertRowid);
+}
+
+/** Removes one row (one ZIP of a county). */
+export function deleteTerritoryRow(db: DB, id: number): void {
+  if (!db.prepare('DELETE FROM territories WHERE id = ?').run(id).changes) throw new UserError('That row is no longer in the list.');
+}
+
+/** Removes a whole county (every ZIP row). Returns how many rows went. */
+export function deleteCounty(db: DB, state: string, county: string): number {
+  return db.prepare(`DELETE FROM territories WHERE state = ? COLLATE NOCASE AND ${SQL_COUNTY} = ?`).run(state.trim(), normCounty(county)).changes;
+}
+
+export const countTerritories = (db: DB) => (db.prepare('SELECT COUNT(*) AS n FROM territories').get() as { n: number }).n;

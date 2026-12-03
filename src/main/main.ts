@@ -1,5 +1,6 @@
 // Electron main process: opens the database, makes the start-up backup, creates the window,
-// and answers the screen's API calls. Also: import from Access, backups, restore, About.
+// and answers the screen's API calls. Also: first start, backups, restore, About. Imports and exports
+// run in the screens (File menu items open them).
 import { app, BrowserWindow, dialog, ipcMain, Menu, shell, screen, type Rectangle } from 'electron';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -9,8 +10,6 @@ import { callApi, createApi } from '../core/api';
 import { UserError } from '../core/errors';
 import { backupDatabase } from '../core/backup';
 import { MIGRATIONS } from '../core/schema';
-import { readExport } from '../core/import/readExport';
-import { importAccessExport, reportText } from '../core/import/importAccess';
 import { stopOcr } from '../core/ocr';
 import { initUpdates } from './updates';
 import { hasContactsData, isNetworkPath, moveDataFolder, readDataLocation, writeDataLocation } from '../core/dataFolder';
@@ -131,7 +130,7 @@ async function moveData(): Promise<{ moved: boolean; folder: string }> {
     message = err instanceof Error ? err.message : String(err);
   } finally {
     db = openDatabase(dbFile());
-    api = createApi(db);
+    api = makeApi();
   }
   await dialog.showMessageBox(win, { type: ok ? 'info' : 'warning', message: ok ? 'Database moved.' : 'The database was not moved.', detail: message });
   win.webContents.reload();
@@ -154,7 +153,7 @@ async function start() {
   db = openDatabase(dbFile());
   if (!isNew) await backupDatabase(db, backupDir(), 'startup');
 
-  api = createApi(db);
+  api = makeApi();
   ipcMain.handle('api', async (_e, method: string, args: unknown[]) => {
     try {
       return { ok: true, value: await callApi(api, method, args) };
@@ -170,20 +169,48 @@ async function start() {
   ipcMain.handle('open-data-folder', () => shell.openPath(dataDir()));
 
   createMenu();
-  if (isNew && process.env.CONTACTS_IMPORT_ON_FIRST_RUN) runImport(process.env.CONTACTS_IMPORT_ON_FIRST_RUN);
   win = createWindow();
   initUpdates(() => win);
 
-  if (isNew && !process.env.CONTACTS_IMPORT_ON_FIRST_RUN) {
+  if (isNew && !process.env.CONTACTS_DATA_DIR) {
     const { response } = await dialog.showMessageBox(win, {
       type: 'info',
       title: 'Welcome to Contacts',
-      message: 'Contacts has no data yet.',
-      detail: 'Import the export from the Access Contact Database now? (You can also do this later from File → Import from Access.)',
-      buttons: ['Import from Access…', 'Later'],
+      message: 'Contacts has no data yet. How would you like to start?',
+      detail:
+        'Import from Excel or CSV: bring in a contact list you already have (you match its columns on the next screen).\n\n' +
+        'Try it with sample data: made-up contacts to explore with. Restore or start again later from the File menu.\n\n' +
+        'Start with an empty list: add contacts by hand or by pasting signatures.',
+      buttons: ['Import from Excel or CSV…', 'Try It with Sample Data', 'Start with an Empty List'],
+      defaultId: 0,
+      cancelId: 2,
     });
-    if (response === 0) await importFromAccess();
+    if (response === 0) sendMenu('import-contacts');
+    if (response === 1) {
+      api.loadSampleData();
+      win.webContents.reload();
+    }
   }
+}
+
+/** The API, with a backup made before every import and import reports saved in the data folder. */
+function makeApi() {
+  return createApi(db, undefined, {
+    beforeImport: () => backupDatabase(db, backupDir(), 'before-import'),
+    saveReport: (text) => {
+      fs.mkdirSync(reportDir(), { recursive: true });
+      const file = path.join(reportDir(), `import-${stamp()}.txt`);
+      fs.writeFileSync(file, text);
+      return file;
+    },
+  });
+}
+
+/** File menu items that open something in the screens (import and export dialogs). */
+function sendMenu(action: string) {
+  if (!win) return;
+  if (win.webContents.isLoading()) win.webContents.once('did-finish-load', () => win?.webContents.send('menu', action));
+  else win.webContents.send('menu', action);
 }
 
 function createWindow(): BrowserWindow {
@@ -228,60 +255,6 @@ function createWindow(): BrowserWindow {
   return w;
 }
 
-/** Imports an export and saves a report file. */
-function runImport(source: string) {
-  const tables = readExport(source);
-  const report = importAccessExport(db, tables, path.basename(source));
-  api.clearUndo(); // an import replaces everything and cannot be undone (the backup made first can restore it)
-  fs.mkdirSync(reportDir(), { recursive: true });
-  const reportFile = path.join(reportDir(), `import-${stamp()}.txt`);
-  fs.writeFileSync(reportFile, reportText(report, source));
-  return { report, reportFile };
-}
-
-async function importFromAccess() {
-  if (!win) return;
-  const pick = await dialog.showOpenDialog(win, {
-    title: 'Choose the Access export (.zip)',
-    filters: [{ name: 'Access export', extensions: ['zip'] }],
-    properties: ['openFile'],
-  });
-  if (pick.canceled || !pick.filePaths[0]) return;
-  const source = pick.filePaths[0];
-  if (countContacts() > 0) {
-    const { response } = await dialog.showMessageBox(win, {
-      type: 'warning',
-      title: 'Replace all data?',
-      message: 'Importing replaces ALL contacts, types and territories with the data from the export.',
-      detail: 'A backup of the current data is made first (File → Restore from Backup can bring it back).',
-      buttons: ['Replace all data', 'Cancel'],
-      defaultId: 1,
-      cancelId: 1,
-    });
-    if (response !== 0) return;
-  }
-  try {
-    await backupDatabase(db, backupDir(), 'before-import');
-    const { report, reportFile } = runImport(source);
-    win.webContents.reload();
-    const cleaned = Object.entries(report.cleaned).map(([k, v]) => `${k}: ${v}`);
-    const { response } = await dialog.showMessageBox(win, {
-      type: 'info',
-      title: 'Import finished',
-      message: `Imported ${report.counts.contacts} contacts, ${report.counts.types} types and ${report.counts.territories} territory rows.`,
-      detail: [
-        cleaned.length ? `Cleaned automatically:\n• ${cleaned.join('\n• ')}` : '',
-        report.notes.length ? `\n${report.notes.length} record(s) to check:\n• ${report.notes.slice(0, 10).join('\n• ')}${report.notes.length > 10 ? `\n• … and ${report.notes.length - 10} more` : ''}` : '\nNothing to check.',
-        `\nThe full report is saved in ${reportFile}`,
-      ].join('\n'),
-      buttons: ['OK', 'Open full report'],
-    });
-    if (response === 1) void shell.openPath(reportFile);
-  } catch (err) {
-    dialog.showErrorBox('Import failed — nothing was changed', err instanceof Error ? err.message : String(err));
-  }
-}
-
 /** Replaces the current data with a backup copy (after backing up the current data). */
 async function restoreFromBackup() {
   if (!win) return;
@@ -319,13 +292,13 @@ async function restoreFromBackup() {
     db.close();
     fs.copyFileSync(source, dbFile());
     db = openDatabase(dbFile());
-    api = createApi(db);
+    api = makeApi();
     win.webContents.reload();
     await dialog.showMessageBox(win, { type: 'info', message: 'Backup restored.', detail: path.basename(source) });
   } catch (err) {
     dialog.showErrorBox('Restore failed', err instanceof Error ? err.message : String(err));
     db = openDatabase(dbFile());
-    api = createApi(db);
+    api = makeApi();
   }
 }
 
@@ -341,7 +314,7 @@ async function showAbout() {
       `Data file: ${dbFile()}`,
       `Contacts: ${countContacts()}`,
       `Backups: ${backups} in ${backupDir()}`,
-      from ? `Imported from: ${from}${at ? ` on ${new Date(at).toLocaleString()}` : ''}` : 'Not imported from Access',
+      from ? `Last import: ${from}${at ? ` on ${new Date(at).toLocaleString()}` : ''}` : 'Nothing imported yet',
       'Address lookups: US Census Bureau geocoder (free, no account).',
       '',
       `Electron ${process.versions.electron} · SQLite ${(db.prepare('SELECT sqlite_version() AS v').get() as { v: string }).v}`,
@@ -373,7 +346,12 @@ function createMenu() {
       {
         label: 'File',
         submenu: [
-          { label: 'Import from Access…', click: () => void importFromAccess() },
+          { label: 'Import Contacts…', accelerator: 'CmdOrCtrl+I', click: () => sendMenu('import-contacts') },
+          { label: 'Import Territories…', click: () => sendMenu('import-territories') },
+          { label: 'Duplicates to Review…', click: () => sendMenu('duplicates') },
+          { type: 'separator' },
+          { label: 'Export All Contacts…', click: () => sendMenu('export-contacts') },
+          { label: 'Export Territories…', click: () => sendMenu('export-territories') },
           { type: 'separator' },
           {
             label: 'Back Up Now',

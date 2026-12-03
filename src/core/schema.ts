@@ -60,7 +60,7 @@ export const MIGRATIONS: string[] = [
     state             TEXT NOT NULL DEFAULT '',
     zip               TEXT NOT NULL DEFAULT '',
     county            TEXT NOT NULL DEFAULT '',
-    county_source     TEXT NOT NULL DEFAULT '',   -- '', 'access', 'census', 'zip', 'manual'
+    county_source     TEXT NOT NULL DEFAULT '',   -- '', 'access'/'import' (from a file), 'census', 'zip', 'manual'
     sales_rep         TEXT NOT NULL DEFAULT '',
     marketing_opt_out INTEGER NOT NULL DEFAULT 0,
     opt_out_date      TEXT,
@@ -88,7 +88,57 @@ export const MIGRATIONS: string[] = [
     UNION SELECT DISTINCT upper(trim(sales_rep)) FROM contacts WHERE trim(sales_rep) NOT IN ('', '---');
   UPDATE contacts SET sales_rep = '' WHERE trim(sales_rep) = '---';
   `,
+
+  /* 3 (0.2.0): distribution lists, saved import column matches, and duplicates held from an import
+        until someone decides what to do with each. */ `
+  CREATE TABLE lists (
+    id          INTEGER PRIMARY KEY,
+    name        TEXT NOT NULL UNIQUE COLLATE NOCASE,
+    description TEXT NOT NULL DEFAULT '',
+    created_at  TEXT NOT NULL DEFAULT (date('now', 'localtime'))
+  );
+
+  -- A contact in a list. opted_out is this list only (the contact's marketing_opt_out is for every
+  -- list and always wins); it starts as a copy of marketing_opt_out when the contact is added.
+  CREATE TABLE list_members (
+    list_id      INTEGER NOT NULL REFERENCES lists(id) ON DELETE CASCADE,
+    contact_id   INTEGER NOT NULL REFERENCES contacts(id) ON DELETE CASCADE,
+    added_at     TEXT NOT NULL DEFAULT (date('now', 'localtime')),
+    opted_out    INTEGER NOT NULL DEFAULT 0,
+    opt_out_date TEXT,
+    PRIMARY KEY (list_id, contact_id)
+  );
+  CREATE INDEX list_members_contact ON list_members(contact_id);
+
+  -- Saved column matches for imports ("presets"): header name -> field, as JSON.
+  CREATE TABLE import_presets (
+    kind    TEXT NOT NULL,   -- 'contacts' or 'territories'
+    name    TEXT NOT NULL COLLATE NOCASE,
+    mapping TEXT NOT NULL,
+    PRIMARY KEY (kind, name)
+  );
+
+  -- Imported contacts whose email is already in the list, waiting for a decision
+  -- (keep existing, use imported, keep both, or merge field by field).
+  CREATE TABLE held_duplicates (
+    id          INTEGER PRIMARY KEY,
+    held_at     TEXT NOT NULL DEFAULT (date('now', 'localtime')),
+    source      TEXT NOT NULL DEFAULT '',   -- file name and row
+    existing_id INTEGER NOT NULL REFERENCES contacts(id) ON DELETE CASCADE,
+    data        TEXT NOT NULL               -- JSON: the cleaned imported values
+  );
+  `,
+
+  /* 4 (0.2.0): salespeople get a real name and email (initials stay what contacts and territories
+        store), and sales reps and territories become optional: the setting sales_territories is on
+        for a database that already uses them, off for a new one. */ `
+  ALTER TABLE salespeople ADD COLUMN name  TEXT NOT NULL DEFAULT '';
+  ALTER TABLE salespeople ADD COLUMN email TEXT NOT NULL DEFAULT '';
+  INSERT OR IGNORE INTO settings(key, value)
+    SELECT 'sales_territories', CASE WHEN EXISTS (SELECT 1 FROM territories) OR EXISTS (SELECT 1 FROM salespeople)
+      OR EXISTS (SELECT 1 FROM contacts WHERE sales_rep <> '') THEN '1' ELSE '0' END;
+  `,
 ];
 
 /** Tables whose changes can be undone. */
-export const DATA_TABLES = ['settings', 'types', 'salespeople', 'territories', 'contacts', 'contact_types'] as const;
+export const DATA_TABLES = ['settings', 'types', 'salespeople', 'territories', 'contacts', 'contact_types', 'lists', 'list_members', 'import_presets', 'held_duplicates'] as const;

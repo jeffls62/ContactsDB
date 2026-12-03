@@ -6,14 +6,12 @@ import os from 'node:os';
 import path from 'node:path';
 import { spawn } from 'node:child_process';
 import { openDatabase } from '../src/core/db';
-import { readExport } from '../src/core/import/readExport';
-import { importAccessExport } from '../src/core/import/importAccess';
-import { writeFixtureExport } from '../e2e/fixture';
+import { loadSampleData } from '../src/core/sample';
 
 const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'contacts-demo-'));
 const file = path.join(dir, 'demo.db');
 const db = openDatabase(file);
-importAccessExport(db, readExport(writeFixtureExport(dir)), 'made-up sample');
+loadSampleData(db);
 db.close();
 console.log(`Made-up data in ${file}`);
 const env = { ...process.env, CONTACTS_DB: file, ...(process.env.CONTACTS_REAL_CENSUS ? {} : { CONTACTS_FAKE_CENSUS: '1' }) };

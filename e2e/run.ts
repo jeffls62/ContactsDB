@@ -1,4 +1,4 @@
-// Browser checks: drives the real screens in Chromium against made-up data (e2e/fixture.ts) and a
+// Browser checks: drives the real screens in Chromium against made-up data (src/core/sample.ts) and a
 // made-up Census reply. Each check starts from fresh data.
 //   npm run e2e
 import fs from 'node:fs';
@@ -7,9 +7,7 @@ import path from 'node:path';
 import { spawn, type ChildProcess } from 'node:child_process';
 import { chromium, type Page } from 'playwright-core';
 import { openDatabase } from '../src/core/db';
-import { readExport } from '../src/core/import/readExport';
-import { importAccessExport } from '../src/core/import/importAccess';
-import { writeFixtureExport } from './fixture';
+import { loadSampleData } from '../src/core/sample';
 
 const PORT = 5181;
 const URL = `http://localhost:${PORT}`;
@@ -28,7 +26,7 @@ function freshDb(): string {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'contacts-e2e-'));
   const file = path.join(dir, 'e2e.db');
   const db = openDatabase(file);
-  importAccessExport(db, readExport(writeFixtureExport(dir)), 'made-up sample');
+  loadSampleData(db);
   db.close();
   return file;
 }

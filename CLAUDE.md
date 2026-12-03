@@ -10,8 +10,28 @@ repository.
   check (US Census), email export, types and territories, salespeople, settings, undo, backups, data
   folder chosen on first start and moved in Settings, doubtful values asked about on entry, Check Data,
   automatic updates from this repository's Releases, user guide (Help → User Guide).
-- Import today: an Access export (`tools/modExportAll.bas`) with fixed table names (`Customer Contact
-  List`, `Type`, `Sales Rep by County`). **Decided:** it is replaced by a general Excel/CSV import.
+- **0.2.0 in progress (branch `0.2.0-wip`)** — core, API, desktop menus and unit tests are done (88 pass):
+  Excel/CSV import with presets and preview (`src/core/import/`), shared cleaning (`src/core/clean.ts`),
+  held duplicates and resolve, distribution lists (`src/core/lists.ts`), territory import and hand edits,
+  export of all contacts/territories (`src/core/exportAll.ts`), sample data through the import
+  (`src/core/sample.ts`), first-start dialog. The Access importer is gone.
+  Also done: **sales reps and territories are optional** (setting `sales_territories`, migration 4: on
+  for databases that already use them, off for new ones; turned on by the sample data, a territory
+  import, or a contact import with sales reps). When off: no rep from the address lookup, no county/rep
+  checks, no Sales Rep column in exports. Nothing is deleted. Salespeople have an optional real name and
+  email; `repLabel()` gives "KLM – Kim Lee".
+- **Still to do for 0.2.0** (renderer has none of the new features yet):
+  - Settings: "Sales reps and territories" switch (`api.setSalesTerritories`). When off, hide the
+    Sales Rep field, the rep filter in Email Export, the Salespeople and Sales Rep by County panels
+    (tab "Types & Territories" becomes "Types"); keep County and Check Address. Use `repLabel` in every
+    rep box; Name/Email columns in the Salespeople table (`api.setSalespersonDetails`).
+  - Import wizard (file → sheet → match columns/presets → preview → options → report), duplicates
+    review with field-by-field merge, Distribution Lists tab (`'dlists'`), contact Lists field and the
+    opt-out warnings/confirmation, Contacts multi-select → Add to list, Email Export list filter,
+    territory import/add/delete UI, export downloads, the `onMenu` listener (declare it in
+    `src/ui-shared/api.ts`), county source label 'access'/'import' → "imported".
+  - e2e checks, user guide (`content.py`), README, version (probably 1.0.0: the owner decides), drop
+    the unused adm-zip dependency.
 
 ## Planned (next version)
 

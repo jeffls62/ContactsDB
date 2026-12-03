@@ -8,7 +8,7 @@ import { ListsScreen } from './screens/ListsScreen';
 import { SettingsScreen } from './screens/SettingsScreen';
 import { CheckDataScreen } from './screens/CheckDataScreen';
 
-type Tab = 'contacts' | 'export' | 'check' | 'lists' | 'settings';
+type Tab = 'contacts' | 'export' | 'check' | 'lists' | 'dlists' | 'settings';
 const TABS: [Tab, string][] = [['contacts', 'Contacts'], ['export', 'Email Export'], ['check', 'Check Data'], ['lists', 'Types & Territories'], ['settings', 'Settings']];
 
 /** Shows a short message at the bottom of the window. */

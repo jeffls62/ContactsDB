@@ -11,7 +11,7 @@ import { DATA_TABLES } from './schema';
 
 /** Where a change was made, so Undo/Redo can show it. */
 export interface UndoFocus {
-  tab: 'contacts' | 'export' | 'check' | 'lists' | 'settings';
+  tab: 'contacts' | 'export' | 'check' | 'lists' | 'dlists' | 'settings';
   contactId?: number;
 }
 
@@ -125,7 +125,7 @@ export class UndoHistory {
     };
   }
 
-  /** Forget all history (e.g. after importing from Access, which cannot be undone). */
+  /** Forget all history (e.g. after loading the sample data). */
   clear(): void {
     this.db.exec('DELETE FROM undo_log');
     this.undoStack = [];

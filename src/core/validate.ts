@@ -8,6 +8,7 @@ import type { Contact, ContactPatch } from './contacts';
 import { parsePhone } from './phone';
 import { STATE_CODES } from './signature';
 import { closestCounty, repsForCounty } from './territories';
+import { salesTerritoriesOn } from './settings';
 
 export interface Problem {
   field: string;
@@ -107,7 +108,8 @@ export function checkContext(db: DB): CheckContext {
       if (!memo.has(k)) memo.set(k, repsForCounty(db, state, county));
       return memo.get(k)!;
     },
-    covered: new Set((db.prepare('SELECT DISTINCT upper(state) AS s FROM territories').all() as { s: string }[]).map((r) => r.s)),
+    // With sales reps and territories turned off, no state is covered: no county or rep checks
+    covered: salesTerritoriesOn(db) ? new Set((db.prepare('SELECT DISTINCT upper(state) AS s FROM territories').all() as { s: string }[]).map((r) => r.s)) : new Set(),
   };
 }
 

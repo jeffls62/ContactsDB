@@ -1,6 +1,6 @@
 // Takes the screenshots for the user guide from Contacts running in the browser on made-up data.
 //
-// Normally run by  npm run user-guide , which creates the made-up sample data (e2e/fixture.ts), starts the
+// Normally run by  npm run user-guide , which creates the made-up sample data (src/core/sample.ts), starts the
 // browser test server on it, runs this script and builds the guide. The screenshots are committed to git,
 // so this script stops if the server has any other data (such as a copy of the real data).
 // Browser: set CHROME_PATH, or it looks for Chrome/Chromium/Edge in the usual places.

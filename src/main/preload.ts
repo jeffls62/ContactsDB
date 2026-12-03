@@ -7,6 +7,8 @@ contextBridge.exposeInMainWorld('contactsApp', {
   dataFolder: () => ipcRenderer.invoke('data-folder'),
   moveDataFolder: () => ipcRenderer.invoke('move-data-folder'),
   openDataFolder: () => ipcRenderer.invoke('open-data-folder'),
+  /** File menu items that open a dialog in the screens */
+  onMenu: (listener: (action: string) => void) => ipcRenderer.on('menu', (_e, action: string) => listener(action)),
   updates: {
     state: () => ipcRenderer.invoke('updates-state'),
     check: () => ipcRenderer.invoke('updates-check'),

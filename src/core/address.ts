@@ -6,6 +6,7 @@
 // The lookup runs in the main process (Node's fetch); the core only parses the reply, so it can be
 // tested with a recorded reply.
 import type { DB } from './db';
+import { salesTerritoriesOn } from './settings';
 import { countyForZip, repForCounty, repsForCounty, titleCounty } from './territories';
 
 export const CENSUS_URL = 'https://geocoding.geo.census.gov/geocoder/geographies/address';
@@ -47,6 +48,7 @@ interface CensusReply {
 const titleCity = (c: string) => c.toLowerCase().replace(/\b([a-z])/g, (m) => m.toUpperCase());
 
 function withRep(db: DB, r: Omit<AddressResult, 'salesRep' | 'repNote'>): AddressResult {
+  if (!salesTerritoriesOn(db)) return { ...r, salesRep: '', repNote: '' };
   const reps = r.county ? repsForCounty(db, r.state, r.county) : [];
   const salesRep = reps.length === 1 ? reps[0] : (repForCounty(db, r.state, r.county) ?? '');
   const repNote = !r.county ? '' : reps.length === 0 ? `No sales rep is set for ${r.county} County, ${r.state}.` : reps.length > 1 ? `${r.county} County, ${r.state} is covered by ${reps.join(' and ')}: choose one.` : '';

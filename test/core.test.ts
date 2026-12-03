@@ -4,30 +4,31 @@ import { createApi } from '../src/core/api';
 import { today } from '../src/core/contacts';
 import { emailList, emailListCsv } from '../src/core/exportEmails';
 import { interpretCensus, censusUrl } from '../src/core/address';
-import { FIXTURE_COUNTS, writeFixtureExport } from '../e2e/fixture';
-import fs from 'node:fs';
-import os from 'node:os';
-import path from 'node:path';
-import { readExport } from '../src/core/import/readExport';
-import { importAccessExport } from '../src/core/import/importAccess';
+import { SAMPLE_COUNTS, sampleContactSheet } from '../src/core/sample';
+import { importContacts } from '../src/core/import/importContacts';
+import { autoMatch, CONTACT_FIELDS, MULTI_FIELDS } from '../src/core/import/columns';
 
 const find = (api: ReturnType<typeof createApi>, q: string) => api.listContacts(q)[0];
 
 describe('import', () => {
-  it('imports and cleans the sample export', () => {
+  it('imports and cleans the sample spreadsheet', () => {
     const { db, report } = sampleDb();
-    expect(report.counts).toEqual({ types: FIXTURE_COUNTS.types, territories: FIXTURE_COUNTS.territories, contacts: FIXTURE_COUNTS.contacts, salespeople: 4 });
     const api = createApi(db);
+    expect(api.countContacts()).toBe(SAMPLE_COUNTS.contacts);
+    expect(api.listTypes()).toHaveLength(SAMPLE_COUNTS.types);
+    expect(api.countTerritories()).toBe(SAMPLE_COUNTS.territories);
+    expect(api.listSalespeople()).toHaveLength(4);
+    expect(report).toMatchObject({ rows: SAMPLE_COUNTS.contacts, added: SAMPLE_COUNTS.contacts - 1, held: 1 }); // Ben Carver shares Ann's email
     const ray = api.getContact(find(api, 'okafor').id);
     expect(ray.last_changed).toBe('2024-03-15');
-    expect(ray).toMatchObject({ email: 'ray.okafor@brightline-example.com', office_phone: '937-555-0142', type_ids: [4, 6], county_source: 'access', email_changed: '2024-03-15' });
+    expect(ray).toMatchObject({ email: 'ray.okafor@brightline-example.com', office_phone: '937-555-0142', type_ids: [4, 6], county_source: 'import', email_changed: '2024-03-15' });
     expect(api.getContact(find(api, 'whitfield').id)).toMatchObject({ cell_phone: '937-555-0199', office_ext: '218' });
     expect(api.getContact(find(api, 'atlantic').id).zip).toBe('02134');
     expect(api.listTypes()[0].name).toBe('Compression Molding');
     expect(report.notes.join('\n')).toMatch(/502-555-01.*not a 10-digit/);
     expect(report.notes.join('\n')).toMatch(/gmendez@lakeshore-example.*does not look like/);
     // Short ZIPs: a leading zero only where ZIPs start with 0 (MA); elsewhere a digit is missing (KY)
-    expect(report.cleaned['ZIPs given back their leading zero (Access stored them as numbers)']).toBe(1);
+    expect(report.cleaned['ZIPs given back their leading zero (stored as numbers in the file)']).toBe(1);
     expect(api.getContact(find(api, 'tanner').id).zip).toBe('4033');
     expect(report.notes.join('\n')).toMatch(/ZIP 4033 \(KY\) is missing a digit; kept as typed/);
     expect(report.notes.join('\n')).not.toMatch(/2134/);
@@ -124,7 +125,8 @@ describe('email export', () => {
     expect(emails).not.toContain('ray.okafor@brightline-example.com'); // updated 2024
     expect(emails).not.toContain('alindqvist@westfield-pack-example.com'); // opted out (also on Ben's record)
     expect(r.optedOut).toBe(2);
-    expect(r.noEmail).toBe(1);
+    expect(r.noEmail).toBe(0); // a contact without an email has no Email Changed date
+    expect(emailList(db, { since: '' }).noEmail).toBe(1);
     expect(r.badEmail.map((b) => b.email)).toEqual(['gmendez@lakeshore-example']);
     expect(emailList(db, { since: '', salesRep: 'KLM' }).rows.map((x) => x.email)).toEqual(['praman@coldwaterext-example.com']);
     expect(emailList(db, { since: '', typeId: 4 }).rows).toHaveLength(2);
@@ -195,7 +197,7 @@ describe('salespeople', () => {
     const api = createApi(db);
     expect(api.listSalespeople().map((s) => s.initials)).toEqual(['ABE', 'KLM', 'MNO', 'RST']);
     expect(api.getContact(find(api, 'atlantic').id).sales_rep).toBe('');
-    expect(api.listSalespeople().find((s) => s.initials === 'KLM')).toEqual({ initials: 'KLM', active: 1, contacts: 3, counties: 2 });
+    expect(api.listSalespeople().find((s) => s.initials === 'KLM')).toMatchObject({ initials: 'KLM', active: 1, contacts: 3, counties: 2 });
   });
 
   it('only accepts initials on the list', () => {
@@ -225,8 +227,8 @@ describe('salespeople', () => {
   it('a new import keeps the Active ticks', () => {
     const { db } = sampleDb();
     createApi(db).setSalespersonActive('MNO', false);
-    const tables = readExport(writeFixtureExport(fs.mkdtempSync(path.join(os.tmpdir(), 'contacts-reimport-'))));
-    importAccessExport(db, tables, 'again');
+    const sheet = sampleContactSheet();
+    importContacts(db, sheet, autoMatch(sheet.headers, CONTACT_FIELDS, MULTI_FIELDS) as never, { mode: 'replace', source: 'again' });
     expect(createApi(db).listSalespeople().find((s) => s.initials === 'MNO')!.active).toBe(0);
   });
 });
