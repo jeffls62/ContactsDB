@@ -3,14 +3,18 @@ import { api } from '../../ui-shared/api';
 import { useDataChanged } from '../../ui-shared/dataEvents';
 import type { Contact, ContactPatch, ContactRow } from '../../core/contacts';
 import type { TypeRow } from '../../core/types';
-import type { Salesperson } from '../../core/salespeople';
+import { repLabel, type Salesperson } from '../../core/salespeople';
 import type { AddressResult } from '../../core/address';
 import type { Problem } from '../../core/validate';
 import { TextField, fmtDate } from '../fields';
 import { reportError, toast } from '../App';
+import { useSettings } from '../useSettings';
 import { SignatureDialog } from './SignatureDialog';
+import { AddToListDialog } from '../dialogs/AddToListDialog';
+import type { ListRow, ContactListRow } from '../../core/lists';
+import { GLOBAL_WARNING } from './DistributionListsScreen';
 
-const SOURCE_LABEL: Record<string, string> = { access: 'from Access', census: 'from the street address (Census)', zip: 'from the ZIP code', manual: 'typed in' };
+const SOURCE_LABEL: Record<string, string> = { access: 'imported', import: 'imported', census: 'from the street address (Census)', zip: 'from the ZIP code', manual: 'typed in' };
 
 /** Fields whose value is checked before saving (the rules are in src/core/validate.ts). */
 const CHECKED = new Set(['email', 'cell_phone', 'office_phone', 'other_phone', 'office_ext', 'zip', 'state']);
@@ -30,7 +34,12 @@ export function ContactsScreen({ openId, onOpened }: { openId?: number | null; o
   const [contact, setContact] = useState<Contact | null>(null);
   const [types, setTypes] = useState<TypeRow[]>([]);
   const [people, setPeople] = useState<Salesperson[]>([]);
+  const salesOn = useSettings()?.sales_territories ?? false;
   const [sigOpen, setSigOpen] = useState(false);
+  const [allLists, setAllLists] = useState<ListRow[]>([]);
+  const [memberships, setMemberships] = useState<ContactListRow[]>([]);
+  const [ticked, setTicked] = useState<Set<number>>(new Set());
+  const [addToList, setAddToList] = useState(false);
   const [address, setAddress] = useState<AddressResult | null>(null);
   const [checking, setChecking] = useState(false);
   const firstNameRef = useRef<HTMLInputElement>(null);
@@ -59,8 +68,16 @@ export function ContactsScreen({ openId, onOpened }: { openId?: number | null; o
     setAddress(null);
   }, [selected, loadContact]);
 
+  const loadLists = useCallback(() => {
+    void api.listLists().then(setAllLists).catch(() => {});
+    if (selected !== null) void api.contactLists(selected).then(setMemberships).catch(() => setMemberships([]));
+    else setMemberships([]);
+  }, [selected]);
+  useEffect(loadLists, [loadLists]);
+
   useDataChanged((c) => {
     loadList();
+    loadLists();
     if (c.external) loadPeople();
     if (c.external) {
       if (c.focus?.contactId) setSelected(c.focus.contactId);
@@ -193,6 +210,23 @@ export function ContactsScreen({ openId, onOpened }: { openId?: number | null; o
     return (c as unknown as Record<string, string> | undefined)?.[Object.keys(patch)[0]];
   };
 
+  /** Turning Marketing Opt Out off makes every list whose own opt-out is off start sending, so those lists are named first. */
+  const setGlobalOptOut = async (on: boolean) => {
+    if (!contact) return;
+    if (!on) {
+      const names = await api.listsThatWouldSend(contact.id);
+      if (names.length && !window.confirm(`Turning off Marketing Opt Out means this contact will be sent mail from: ${names.join(', ')}.\n\nTurn it off?`)) return;
+    }
+    await save({ marketing_opt_out: on ? 1 : 0 });
+  };
+
+  const setMember = (listId: number, on: boolean) => {
+    if (!contact) return;
+    const ids = memberships.map((m) => m.list_id).filter((id) => id !== listId);
+    if (on) ids.push(listId);
+    void api.setContactLists(contact.id, ids).catch(reportError);
+  };
+
   const toggleType = (id: number, on: boolean) => {
     if (!contact) return;
     const ids = on ? [...contact.type_ids, id] : contact.type_ids.filter((t) => t !== id);
@@ -212,12 +246,26 @@ export function ContactsScreen({ openId, onOpened }: { openId?: number | null; o
             onChange={(e) => setSearch(e.target.value)}
             aria-label="Search contacts"
           />
-          <div className="count">{rows.length.toLocaleString()} contact{rows.length === 1 ? '' : 's'}</div>
+          <div className="count">
+            {rows.length.toLocaleString()} contact{rows.length === 1 ? '' : 's'}
+            {ticked.size > 0 && (
+              <>
+                {' · '}{ticked.size} selected{' '}
+                <button className="btn small" onClick={() => setAddToList(true)}>Add to List…</button>{' '}
+                <button className="btn small" onClick={() => setTicked(new Set())}>Clear</button>
+              </>
+            )}
+            {rows.length > 0 && ticked.size === 0 && <> <button className="btn small" onClick={() => setTicked(new Set(rows.map((r) => r.id)))} title="Select every contact shown">Select all shown</button></>}
+          </div>
         </div>
         <div className="list" role="listbox" aria-label="Contacts">
           {rows.map((r) => (
             <div key={r.id} role="option" aria-selected={r.id === selected} className={`row${r.id === selected ? ' selected' : ''}`} onClick={() => setSelected(r.id)}>
-              <div className="company">{r.company || '(no company)'}</div>
+              <div className="company">
+                <input type="checkbox" aria-label={`Select ${r.name || r.company || 'contact'}`} checked={ticked.has(r.id)} onClick={(e) => e.stopPropagation()}
+                  onChange={(e) => setTicked((t) => { const n = new Set(t); if (e.target.checked) n.add(r.id); else n.delete(r.id); return n; })} style={{ marginRight: 6 }} />
+                {r.company || '(no company)'}
+              </div>
               <div className="sub">
                 <span>{r.name}{r.marketing_opt_out ? <span className="optout"> · opted out</span> : null}</span>
                 <span>{[r.city, r.state].filter(Boolean).join(', ')}</span>
@@ -312,13 +360,13 @@ export function ContactsScreen({ openId, onOpened }: { openId?: number | null; o
                   <TextField id="f-county" value={c.county} onSave={saveField('county')} {...mark('county')} />
                   {c.county_source && <span className="hint">{SOURCE_LABEL[c.county_source] ?? ''}</span>}
                 </div>
-                <label htmlFor="f-rep">Sales Rep</label>
+                {salesOn && <><label htmlFor="f-rep">Sales Rep</label>
                 <select id="f-rep" {...mark('sales_rep')} value={c.sales_rep} onChange={(e) => void save({ sales_rep: e.target.value })}>
                   <option value="">—</option>
                   {people.filter((s) => s.active || s.initials === c.sales_rep).map((s) => (
-                    <option key={s.initials} value={s.initials}>{s.initials}{s.active ? '' : ' (inactive)'}</option>
+                    <option key={s.initials} value={s.initials}>{repLabel(s)}{s.active ? '' : ' (inactive)'}</option>
                   ))}
-                </select>
+                </select></>}
               </div>
               {address && <AddressNote r={address} contact={c} onUse={(rep) => void applyAddress(address, c, rep).then(() => setAddress(null)).catch(reportError)} onClose={() => setAddress(null)} />}
             </fieldset>
@@ -336,11 +384,37 @@ export function ContactsScreen({ openId, onOpened }: { openId?: number | null; o
             </fieldset>
 
             <fieldset>
+              <legend>Lists</legend>
+              {allLists.length === 0 ? <p className="hint">No distribution lists yet (see the Distribution Lists tab).</p> : (
+                <div className="types" aria-label="Lists">
+                  {allLists.map((l) => {
+                    const m = memberships.find((x) => x.list_id === l.id);
+                    return (
+                      <div key={l.id}>
+                        <label>
+                          <input type="checkbox" aria-label={`In list ${l.name}`} checked={!!m} onChange={(e) => setMember(l.id, e.target.checked)} />
+                          {l.name}
+                        </label>
+                        {m && (
+                          <label className="inline" style={{ marginLeft: 22 }}>
+                            <input type="checkbox" aria-label={`Opted out of ${l.name}`} checked={!!m.opted_out} onChange={(e) => void api.setListOptOut(l.id, c.id, e.target.checked).catch(reportError)} />
+                            <span className="hint">Opted out of this list</span>
+                          </label>
+                        )}
+                        {m && !m.opted_out && !!c.marketing_opt_out && <div className="warn" role="note" style={{ fontSize: 12, marginLeft: 22 }}>{GLOBAL_WARNING}</div>}
+                      </div>
+                    );
+                  })}
+                </div>
+              )}
+            </fieldset>
+
+            <fieldset>
               <legend>Mailing and Notes</legend>
               <div className="grid">
                 <label htmlFor="f-optout">Marketing Opt Out</label>
                 <div className="span3 inline">
-                  <input id="f-optout" type="checkbox" checked={!!c.marketing_opt_out} onChange={(e) => void save({ marketing_opt_out: e.target.checked ? 1 : 0 })} />
+                  <input id="f-optout" type="checkbox" checked={!!c.marketing_opt_out} onChange={(e) => void setGlobalOptOut(e.target.checked)} />
                   <span className="hint">
                     {c.marketing_opt_out ? `Never included in email exports${c.opt_out_date ? ` (opted out ${fmtDate(c.opt_out_date)})` : ''}.` : 'Tick if they asked not to get email blasts.'}
                   </span>
@@ -365,6 +439,7 @@ export function ContactsScreen({ openId, onOpened }: { openId?: number | null; o
         )}
       </section>
 
+      {addToList && <AddToListDialog contactIds={[...ticked]} onClose={() => setAddToList(false)} onDone={() => setTicked(new Set())} />}
       {sigOpen && (
         <SignatureDialog
           selected={c}

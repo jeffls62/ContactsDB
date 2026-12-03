@@ -5,11 +5,20 @@ import type { UndoState } from '../core/undo';
 import { ContactsScreen } from './screens/ContactsScreen';
 import { ExportScreen } from './screens/ExportScreen';
 import { ListsScreen } from './screens/ListsScreen';
+import { DistributionListsScreen } from './screens/DistributionListsScreen';
 import { SettingsScreen } from './screens/SettingsScreen';
 import { CheckDataScreen } from './screens/CheckDataScreen';
+import { useSettings } from './useSettings';
+import { ImportDialog } from './dialogs/ImportDialog';
+import { DuplicatesDialog } from './dialogs/DuplicatesDialog';
+import { ExportDialog } from './dialogs/ExportDialog';
+
+export type DialogName = 'import-contacts' | 'import-territories' | 'duplicates' | 'export-contacts' | 'export-territories';
+let showDialog: (d: DialogName) => void = () => {};
+/** Opens an import, duplicates or export dialog (from the File menu or a button). */
+export const openDialog = (d: DialogName) => showDialog(d);
 
 type Tab = 'contacts' | 'export' | 'check' | 'lists' | 'dlists' | 'settings';
-const TABS: [Tab, string][] = [['contacts', 'Contacts'], ['export', 'Email Export'], ['check', 'Check Data'], ['lists', 'Types & Territories'], ['settings', 'Settings']];
 
 /** Shows a short message at the bottom of the window. */
 let showToast: (text: string, error?: boolean) => void = () => {};
@@ -27,8 +36,20 @@ export function App() {
   const [tab, setTab] = useState<Tab>('contacts');
   const [undo, setUndo] = useState<UndoState>({ undo: null, redo: null, undoCount: 0 });
   const [msg, setMsg] = useState<{ text: string; error: boolean } | null>(null);
+  const [dialog, setDialog] = useState<DialogName | null>(null);
   const [openId, setOpenId] = useState<number | null>(null);
   const opened = useCallback(() => setOpenId(null), []);
+  const settings = useSettings();
+  const salesOn = settings?.sales_territories ?? false;
+  const TABS: [Tab, string][] = [['contacts', 'Contacts'], ['dlists', 'Distribution Lists'], ['export', 'Email Export'], ['check', 'Check Data'], ['lists', salesOn ? 'Types & Territories' : 'Types'], ['settings', 'Settings']];
+
+  useEffect(() => {
+    showDialog = setDialog;
+    // File menu items (desktop app)
+    window.contactsApp?.onMenu?.((action) => {
+      if (['import-contacts', 'import-territories', 'duplicates', 'export-contacts', 'export-territories'].includes(action)) setDialog(action as DialogName);
+    });
+  }, []);
 
   useEffect(() => {
     let t: ReturnType<typeof setTimeout>;
@@ -98,9 +119,14 @@ export function App() {
         {tab === 'contacts' && <ContactsScreen openId={openId} onOpened={opened} />}
         {tab === 'check' && <CheckDataScreen onOpen={(id) => { setOpenId(id); setTab('contacts'); }} />}
         {tab === 'export' && <ExportScreen />}
+        {tab === 'dlists' && <DistributionListsScreen />}
         {tab === 'lists' && <ListsScreen />}
         {tab === 'settings' && <SettingsScreen />}
       </main>
+      {dialog === 'import-contacts' && <ImportDialog kind="contacts" onClose={() => setDialog(null)} />}
+      {dialog === 'import-territories' && <ImportDialog kind="territories" onClose={() => setDialog(null)} />}
+      {dialog === 'duplicates' && <DuplicatesDialog onClose={() => setDialog(null)} />}
+      {(dialog === 'export-contacts' || dialog === 'export-territories') && <ExportDialog what={dialog === 'export-contacts' ? 'contacts' : 'territories'} onClose={() => setDialog(null)} />}
       {msg && <div className={`toast${msg.error ? ' error' : ''}`} role="status">{msg.text}</div>}
     </div>
   );

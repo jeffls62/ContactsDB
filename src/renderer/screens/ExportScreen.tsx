@@ -2,9 +2,11 @@ import { useEffect, useState } from 'react';
 import { api } from '../../ui-shared/api';
 import type { ExportFilter, ExportResult } from '../../core/exportEmails';
 import type { TypeRow } from '../../core/types';
-import type { Salesperson } from '../../core/salespeople';
+import { repLabel, type Salesperson } from '../../core/salespeople';
 import { fmtDate } from '../fields';
 import { reportError, toast } from '../App';
+import { useSettings } from '../useSettings';
+import type { ListRow } from '../../core/lists';
 
 const monthsAgo = (n: number) => {
   const d = new Date();
@@ -18,10 +20,13 @@ export function ExportScreen() {
   const [result, setResult] = useState<ExportResult | null>(null);
   const [people, setPeople] = useState<Salesperson[]>([]);
   const [types, setTypes] = useState<TypeRow[]>([]);
+  const [dlists, setDlists] = useState<ListRow[]>([]);
+  const salesOn = useSettings()?.sales_territories ?? false;
 
   useEffect(() => {
     void api.listSalespeople().then(setPeople);
     void api.listTypes().then(setTypes);
+    void api.listLists().then(setDlists);
   }, []);
   useEffect(() => {
     api.emailList(filter).then(setResult).catch(reportError);
@@ -64,13 +69,13 @@ export function ExportScreen() {
             On or after
             <input type="date" value={filter.since} onChange={(e) => set({ since: e.target.value })} aria-label="On or after" />
           </label>
-          <label>
+          {salesOn && <label>
             Sales rep
             <select value={filter.salesRep} onChange={(e) => set({ salesRep: e.target.value })} aria-label="Sales rep">
               <option value="">All</option>
-              {people.map((s) => <option key={s.initials} value={s.initials}>{s.initials}{s.active ? '' : ' (inactive)'}</option>)}
+              {people.map((s) => <option key={s.initials} value={s.initials}>{repLabel(s)}{s.active ? '' : ' (inactive)'}</option>)}
             </select>
-          </label>
+          </label>}
           <label>
             State
             <input type="text" style={{ minWidth: 60, width: 60 }} value={filter.state} maxLength={2} onChange={(e) => set({ state: e.target.value.toUpperCase() })} placeholder="All" aria-label="State" />
@@ -82,6 +87,15 @@ export function ExportScreen() {
               {types.map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}
             </select>
           </label>
+          <fieldset className="list-filter" aria-label="Lists" style={{ border: 0, padding: 0, margin: 0 }}>
+            <legend style={{ fontSize: 'inherit', padding: 0 }}>Lists</legend>
+            {dlists.length === 0 ? <span className="hint">None yet</span> : dlists.map((l) => (
+              <label key={l.id} className="inline" style={{ display: 'inline-flex', marginRight: 8 }}>
+                <input type="checkbox" aria-label={`List ${l.name}`} checked={(filter.listIds ?? []).includes(l.id)} onChange={(e) => set({ listIds: e.target.checked ? [...(filter.listIds ?? []), l.id] : (filter.listIds ?? []).filter((x) => x !== l.id) })} />
+                {l.name}
+              </label>
+            ))}
+          </fieldset>
           <button className="btn small" onClick={() => set({ since: '' })}>Any date</button>
           <span style={{ flex: 1 }} />
           <button className="btn" disabled={!result?.rows.length} onClick={() => void copyEmails()}>Copy Addresses</button>
@@ -105,12 +119,12 @@ export function ExportScreen() {
       {result && result.rows.length > 0 && (
         <table className="data">
           <thead>
-            <tr><th>Email</th><th>First</th><th>Last</th><th>Company</th><th>City</th><th>State</th><th>Rep</th><th>Email Changed</th><th>Last Changed</th></tr>
+            <tr><th>Email</th><th>First</th><th>Last</th><th>Company</th><th>City</th><th>State</th>{salesOn && <th>Rep</th>}<th>Email Changed</th><th>Last Changed</th></tr>
           </thead>
           <tbody>
             {result.rows.slice(0, 500).map((r) => (
               <tr key={r.email}>
-                <td>{r.email}</td><td>{r.first_name}</td><td>{r.last_name}</td><td>{r.company}</td><td>{r.city}</td><td>{r.state}</td><td>{r.sales_rep}</td><td>{fmtDate(r.email_changed)}</td><td>{fmtDate(r.last_changed)}</td>
+                <td>{r.email}</td><td>{r.first_name}</td><td>{r.last_name}</td><td>{r.company}</td><td>{r.city}</td><td>{r.state}</td>{salesOn && <td>{r.sales_rep}</td>}<td>{fmtDate(r.email_changed)}</td><td>{fmtDate(r.last_changed)}</td>
               </tr>
             ))}
           </tbody>

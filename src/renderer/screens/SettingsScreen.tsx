@@ -8,6 +8,7 @@ import type { UpdateState } from '../../ui-shared/api';
 export function SettingsScreen() {
   const [format, setFormat] = useState<PhoneFormat | null>(null);
   const [info, setInfo] = useState<{ importedFrom: string | null; importedAt: string | null; count: number } | null>(null);
+  const [salesOn, setSalesOn] = useState<boolean | null>(null);
   const [folder, setFolder] = useState<string | null>(null);
   const desktop = window.contactsApp?.dataFolder ? window.contactsApp : null;
   useEffect(() => {
@@ -23,7 +24,7 @@ export function SettingsScreen() {
     }
   };
   const load = useCallback(() => {
-    void api.settings().then((s) => setFormat(s.phone_format));
+    void api.settings().then((s) => { setFormat(s.phone_format); setSalesOn(s.sales_territories); });
     void Promise.all([api.appInfo(), api.countContacts()]).then(([a, count]) => setInfo({ ...a, count }));
   }, []);
   useEffect(load, [load]);
@@ -53,6 +54,18 @@ export function SettingsScreen() {
         ))}
         <p className="hint">Extensions: the office phone has its own Ext box; other numbers keep an extension as “ x123”.</p>
       </div>
+      <div className="panel">
+        <h3 style={{ marginTop: 0 }}>Sales reps and territories</h3>
+        <label className="inline">
+          <input type="checkbox" aria-label="Use sales reps and territories" checked={!!salesOn} onChange={(e) => void api.setSalesTerritories(e.target.checked).then(() => setSalesOn(e.target.checked)).catch(reportError)} />
+          Use sales reps and territories
+        </label>
+        <p className="hint">
+          On: each contact has a Sales Rep, the county decides the rep, and Email Export can pick a rep. Off: those fields, the Salespeople
+          and Sales Rep by County tables, and the county and rep checks are hidden. County and Check Address stay. Nothing is deleted, so
+          turning it back on shows everything again.
+        </p>
+      </div>
       {desktop?.updates && <UpdatesPanel updates={desktop.updates} />}
       <div className="panel">
         <h3 style={{ marginTop: 0 }}>Database location</h3>
@@ -75,7 +88,7 @@ export function SettingsScreen() {
         {info && (
           <p>
             {info.count.toLocaleString()} contacts.{' '}
-            {info.importedFrom ? `Imported from ${info.importedFrom}${info.importedAt ? ` on ${new Date(info.importedAt).toLocaleDateString()}` : ''}.` : 'Not imported from Access.'}
+            {info.importedFrom ? `Imported from ${info.importedFrom}${info.importedAt ? ` on ${new Date(info.importedAt).toLocaleDateString()}` : ''}.` : 'Not imported from a file.'}
           </p>
         )}
         <p className="hint">Backups: a copy is made every time the app starts (File → Back Up Now for an extra one; File → Restore from Backup to go back). Address lookups use the free US Census Bureau geocoder.</p>

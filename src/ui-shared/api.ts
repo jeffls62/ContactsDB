@@ -26,6 +26,8 @@ declare global {
       dataFolder?: () => Promise<string>;
       moveDataFolder?: () => Promise<{ moved: boolean; folder: string }>;
       openDataFolder?: () => Promise<string>;
+      /** Desktop app only: File menu items that open a dialog (import, duplicates, export). */
+      onMenu?: (listener: (action: string) => void) => void;
       updates?: {
         state: () => Promise<UpdateState>;
         check: () => Promise<UpdateState>;
