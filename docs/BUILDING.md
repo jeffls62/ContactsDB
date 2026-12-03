@@ -34,7 +34,7 @@ every time it starts.
 | 2 | In PowerShell: `cd $HOME\Documents\ContactsDB` | |
 | 3 | Run `powershell -ExecutionPolicy Bypass -File scripts\install\install-windows.ps1 -Publish` | The script gets the latest code from GitHub, builds `Contacts-Setup-<version>.exe` (the first time takes a few minutes and downloads a few hundred MB), publishes it on the releases page (every installed copy then updates itself), and runs it |
 | 4 | In the installer, click through (no administrator rights needed) | Contacts is in the Start menu and on the desktop |
-| 5 | First start only: choose where to keep the data (**Choose a Folder…**, any drive, or the suggested Documents\Contacts), then **Import from Access…** and pick the export `.zip` | Your contacts are loaded; the import report opens on request |
+| 5 | First start only: choose where to keep the data (**Choose a Folder…**, any drive, or the suggested Documents\Contacts), then choose how to start: **Import from Excel or CSV…** (pick your file and match its columns), **Try It with Sample Data**, or **Start with an Empty List** | Your contacts are loaded (an import report is saved in the data folder), or the empty list opens |
 
 Other ways to run step 3:
 
