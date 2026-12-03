@@ -26,6 +26,28 @@ repository.
   load the made-up data through that module (today they go through the Access importer).
 - Territories: import from Excel/CSV, add/delete a county by hand; with no territories, county/rep checks
   are skipped. Export all contacts and territories (CSV/Excel).
+- **Distribution lists** (decided 2026-12-03, in 0.2.0): manual lists only (no self-updating saved
+  filters). Tables `lists` (name unique, description) and `list_members` (list, contact, added date,
+  `opted_out`, opt-out date). A contact can be in any number of lists.
+  - Opt-outs: the **global** Marketing Opt Out stays and always wins (never exported from any list).
+    Each membership also has its **own** opt-out, copied from the global setting when the contact is
+    added to the list, then changed independently. Exported from a list only when neither is set; as
+    today, an opted-out email is left out even if another contact has the same address.
+  - **Warning when they disagree** (global on, list off): the list's opt-out is shown with a warning
+    ("Opted out of all marketing: not sent from this list, whatever the list setting") on the contact
+    screen and on that member's row in the Lists tab, and counted on the list ("2 members opted out of
+    all marketing"). Nothing is changed automatically. Turning the global opt-out off is when these
+    surface: the warnings disappear and those memberships become active again, so the confirmation for
+    turning it off names the lists that will start sending.
+  - Lists tab: lists with counts (New, Rename, Duplicate, Delete — says how many members); members with
+    search, Remove, per-list opt-out tick, **Add contacts…** and **Add all matching…** (rep, state, type,
+    email changed since; a one-time fill, not saved). Contact screen: a Lists field with tick boxes and
+    the per-list opt-out. Contacts results: select several → Add to list.
+  - Email Export: List filter (one or more lists, combined, duplicate emails removed).
+  - Import: "add imported contacts to list…" (new or existing); a "Lists" column (`;`-separated).
+    Merging duplicates keeps the union of both contacts' lists (opted out of a list if either was).
+  - Every change one Undo step (deleting a list included). User guide: Creating a List, Adding Contacts
+    to a List, Opting Out of a List, Exporting a List.
 - **First start**: empty list / import from Excel or CSV / **try it with sample data** (made-up, labelled).
 - Wording: the "from Access" county label becomes "imported". Keep the app id (`com.mci.contacts`) and the
   data folder name so existing installs keep their data.
