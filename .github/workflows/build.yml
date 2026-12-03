@@ -1,0 +1,68 @@
+name: Build installers
+
+# Runs ONLY when started by hand (Actions → Build installers → Run workflow), when the owner wants a
+# release: pushes never build, so several changes can go into one release.
+# The installers go onto release v<version> (package.json) of this repository
+# (jeffls62/ContactsDB), where installed copies look for updates (scripts/ci/release.sh):
+#   1. Linux: tests, browser checks, builds the AppImage and .deb, uploads them to a DRAFT release
+#      (installed copies ignore drafts).
+#   2. Windows (after Linux): builds Contacts-Setup-<version>.exe with latest.yml, uploads them and
+#      PUBLISHES the release: installed copies then update to it.
+# Uses the workflow's own token (contents: write): the releases are in this repository.
+#   A release that is already published is never changed by a build: raise the version in package.json
+#   to make a new one. See scripts/ci/release.sh.
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build-linux:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm run typecheck
+      - run: npm test
+      - name: Browser checks (made-up data)
+        timeout-minutes: 10
+        run: npm run e2e
+      - name: Build AppImage and .deb
+        run: npm run build && npx electron-builder --linux AppImage deb --publish never
+      - name: Put the Linux packages on the release (a draft until Windows is built)
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: bash scripts/ci/release.sh linux
+      - name: Keep the screenshots of a failure
+        if: failure()
+        uses: actions/upload-artifact@v7
+        continue-on-error: true
+        with:
+          name: failure-screenshots
+          path: e2e-output/
+          retention-days: 3
+
+  build-windows:
+    needs: build-linux
+    runs-on: windows-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: Build installer
+        run: npm run dist:win
+      - name: Put the Windows installer on the release and publish it
+        shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: bash scripts/ci/release.sh windows

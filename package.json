@@ -1,0 +1,161 @@
+{
+  "name": "contacts",
+  "productName": "Contacts",
+  "version": "0.1.6",
+  "description": "Customer contact list (replacement for the Contact Database in Access)",
+  "private": true,
+  "main": "dist-electron/main/main.js",
+  "scripts": {
+    "build": "tsc -p tsconfig.node.json && vite build",
+    "typecheck": "tsc -p tsconfig.node.json --noEmit && tsc -p tsconfig.web.json --noEmit && tsc -p tsconfig.e2e.json",
+    "test": "vitest run",
+    "start": "npm run build && electron .",
+    "dev:browser": "vite",
+    "demo": "tsx scripts/demo.ts",
+    "e2e": "tsx e2e/run.ts",
+    "dist:win": "npm run build && electron-builder --win --publish never",
+    "dist:linux": "npm run build && electron-builder --linux --publish never",
+    "user-guide": "tsx scripts/build-user-guide.ts"
+  },
+  "author": "ContactsDB contributors",
+  "license": "MIT",
+  "dependencies": {
+    "@tesseract.js-data/eng": "^1.0.0",
+    "adm-zip": "^0.6.1",
+    "better-sqlite3": "^13.2.0",
+    "csv-parse": "^7.0.3",
+    "electron-updater": "^6.8.11",
+    "tesseract.js": "^5.1.1"
+  },
+  "devDependencies": {
+    "@types/adm-zip": "^0.5.8",
+    "@types/better-sqlite3": "^9.6.0",
+    "@types/node": "^22.20.5",
+    "@types/react": "^19.3.1",
+    "@types/react-dom": "^19.3.0",
+    "@vitejs/plugin-react": "^6.3.0",
+    "electron": "^45.5.0",
+    "electron-builder": "^26.18.0",
+    "playwright-core": "^1.65.1",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "tsx": "^4.23.15",
+    "typescript": "5.9",
+    "vite": "^8.3.8",
+    "vitest": "^5.1.1"
+  },
+  "build": {
+    "appId": "com.mci.contacts",
+    "productName": "Contacts",
+    "directories": {
+      "output": "release",
+      "buildResources": "build"
+    },
+    "files": [
+      "dist/**/*",
+      "dist-electron/**/*",
+      "assets/icon.png",
+      "package.json",
+      "!node_modules/@tesseract.js-data/eng/4.0.0/**"
+    ],
+    "asarUnpack": [
+      "**/*.node",
+      "node_modules/tesseract.js/**",
+      "node_modules/tesseract.js-core/**",
+      "node_modules/bmp-js/**",
+      "node_modules/idb-keyval/**",
+      "node_modules/is-electron/**",
+      "node_modules/is-url/**",
+      "node_modules/node-fetch/**",
+      "node_modules/whatwg-url/**",
+      "node_modules/tr46/**",
+      "node_modules/webidl-conversions/**",
+      "node_modules/opencollective-postinstall/**",
+      "node_modules/regenerator-runtime/**",
+      "node_modules/wasm-feature-detect/**",
+      "node_modules/zlibjs/**",
+      "node_modules/@tesseract.js-data/eng/4.0.0_best_int/**"
+    ],
+    "win": {
+      "target": [
+        {
+          "target": "nsis",
+          "arch": [
+            "x64"
+          ]
+        }
+      ],
+      "artifactName": "Contacts-Setup-${version}.exe",
+      "icon": "build/icon.png"
+    },
+    "nsis": {
+      "oneClick": false,
+      "perMachine": false,
+      "allowToChangeInstallationDirectory": true,
+      "createDesktopShortcut": true,
+      "shortcutName": "Contacts"
+    },
+    "linux": {
+      "target": [
+        {
+          "target": "AppImage",
+          "arch": [
+            "x64"
+          ]
+        },
+        {
+          "target": "deb",
+          "arch": [
+            "x64"
+          ]
+        },
+        {
+          "target": "pacman",
+          "arch": [
+            "x64"
+          ]
+        },
+        {
+          "target": "rpm",
+          "arch": [
+            "x64"
+          ]
+        }
+      ],
+      "category": "Office",
+      "artifactName": "Contacts-${version}-${arch}.${ext}",
+      "maintainer": "ContactsDB contributors <noreply@localhost>",
+      "synopsis": "Customer contact list",
+      "icon": "build/icon.png"
+    },
+    "pacman": {
+      "artifactName": "contacts-${version}-1-x86_64.pkg.tar.xz",
+      "depends": [
+        "gtk3",
+        "nss",
+        "alsa-lib",
+        "libxss",
+        "libxtst",
+        "xdg-utils"
+      ]
+    },
+    "publish": [
+      {
+        "provider": "github",
+        "owner": "jeffls62",
+        "repo": "ContactsDB",
+        "releaseType": "release"
+      }
+    ],
+    "extraResources": [
+      {
+        "from": "docs/Contacts-User-Guide.pdf",
+        "to": "docs/Contacts-User-Guide.pdf"
+      }
+    ]
+  },
+  "homepage": "https://github.com/jeffls62/ContactsDB",
+  "engines": {
+    "node": ">=20 <25"
+  }
+}

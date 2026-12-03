@@ -1,0 +1,15 @@
+node_modules/
+dist/
+dist-electron/
+release/
+*.db
+*.db-journal
+# Business data must never be committed
+data/
+exports/
+*.zip
+.env
+smoke-output/
+# Old location of guide builds that showed real data (the guide now uses made-up data and is committed)
+docs/user-guide/output/
+e2e-output/
