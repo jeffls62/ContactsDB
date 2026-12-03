@@ -55,4 +55,4 @@ contacts.
 
 ## License
 
-[MIT](LICENSE)
+[MIT](LICENSE) © 2026 Jeffrey Sue

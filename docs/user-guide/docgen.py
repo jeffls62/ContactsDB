@@ -243,6 +243,8 @@ def title_page():
     body.append('<w:p><w:pPr><w:pStyle w:val="Subtitle"/><w:spacing w:before="240"/></w:pPr>' + run('User Guide', '<w:sz w:val="32"/>') + '</w:p>')
     body.append('<w:p><w:pPr><w:pStyle w:val="Subtitle"/></w:pPr>' + run(f'Version {VERSION}  ·  {EDITION}') + '</w:p>')
     body.append('<w:p/><w:p/><w:p/><w:p/>')
+    body.append('<w:p><w:pPr><w:pStyle w:val="Subtitle"/><w:rPr><w:b/><w:bCs/></w:rPr></w:pPr>' + run('Prepared By: Jeffrey Sue', '<w:b/><w:bCs/>') + '</w:p>')
+    body.append('<w:p><w:pPr><w:pStyle w:val="Subtitle"/></w:pPr>' + run('Copyright © 2026 Jeffrey Sue') + '</w:p>')
     end_portrait_section()
 
 def toc_xml():

@@ -17,7 +17,7 @@
     "dist:linux": "npm run build && electron-builder --linux --publish never",
     "user-guide": "tsx scripts/build-user-guide.ts"
   },
-  "author": "ContactsDB contributors",
+  "author": "Jeffrey Sue",
   "license": "MIT",
   "dependencies": {
     "@tesseract.js-data/eng": "^1.0.0",
@@ -47,6 +47,7 @@
   "build": {
     "appId": "com.mci.contacts",
     "productName": "Contacts",
+    "copyright": "Copyright © 2026 Jeffrey Sue",
     "directories": {
       "output": "release",
       "buildResources": "build"
@@ -124,7 +125,7 @@
       ],
       "category": "Office",
       "artifactName": "Contacts-${version}-${arch}.${ext}",
-      "maintainer": "ContactsDB contributors <noreply@localhost>",
+      "maintainer": "Jeffrey Sue <noreply@localhost>",
       "synopsis": "Customer contact list",
       "icon": "build/icon.png"
     },
