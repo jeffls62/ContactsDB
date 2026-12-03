@@ -43,10 +43,10 @@ await p.addInitScript(() => {
     moveDataFolder: async () => ({ moved: false, folder }),
     openDataFolder: async () => '',
     updates: {
-      state: async () => ({ status: 'none', current: '0.1.6', auto: true, canInstall: true, lastCheck: '2026-12-01T09:15:00' }),
-      check: async () => ({ status: 'none', current: '0.1.6', auto: true, canInstall: true }),
+      state: async () => ({ status: 'none', current: '1.0.0', auto: true, canInstall: true, lastCheck: '2026-12-01T09:15:00' }),
+      check: async () => ({ status: 'none', current: '1.0.0', auto: true, canInstall: true }),
       install: async () => {},
-      setAuto: async (auto) => ({ status: 'none', current: '0.1.6', auto, canInstall: true }),
+      setAuto: async (auto) => ({ status: 'none', current: '1.0.0', auto, canInstall: true }),
       openReleasesPage: async () => {},
     },
   };

@@ -1,7 +1,7 @@
 {
   "name": "contacts",
   "productName": "Contacts",
-  "version": "0.1.6",
+  "version": "1.0.0",
   "description": "Customer contact list (replacement for the Contact Database in Access)",
   "private": true,
   "main": "dist-electron/main/main.js",

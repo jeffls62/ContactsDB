@@ -22,7 +22,7 @@ repository.
   "Types"), no county/rep checks; County and Check Address stay. Salespeople have a name and email;
   `repLabel()` gives "KLM – Kim Lee". Dialogs are opened by `openDialog()` in `App.tsx` (File menu via
   `window.contactsApp.onMenu`, and buttons in Settings → Data, which is also how the browser checks open them).
-  User guide rebuilt for all of it (version still 0.1.6: the owner decides the release number).
+  User guide rebuilt for all of it (version 1.0.0, set by the owner; not yet released).
 - **Left**: owner's real-data check of the import and lists, version number, merge to `main`.
 
 ## Planned (next version)
