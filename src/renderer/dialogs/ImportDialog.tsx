@@ -30,6 +30,8 @@ export function ImportDialog({ kind, onClose }: { kind: Kind; onClose: () => voi
   const [sheet, setSheet] = useState<Sheet | null>(null);
   const [mapping, setMapping] = useState<Record<string, string>>({});
   const [presets, setPresets] = useState<string[]>([]);
+  const [builtins, setBuiltins] = useState<string[]>([]);
+  const [detected, setDetected] = useState<string | null>(null);
   const [presetName, setPresetName] = useState('');
   const [preview, setPreview] = useState<Preview | null>(null);
   const [mode, setMode] = useState<'add' | 'replace'>('add');
@@ -43,6 +45,7 @@ export function ImportDialog({ kind, onClose }: { kind: Kind; onClose: () => voi
 
   useEffect(() => {
     void api.listPresets(kind).then(setPresets);
+    void api.builtinPresets(kind).then(setBuiltins);
     if (contacts) void api.listLists().then((l) => { setLists(l); setListId(l[0]?.id ?? null); });
   }, [kind, contacts]);
 
@@ -63,7 +66,10 @@ export function ImportDialog({ kind, onClose }: { kind: Kind; onClose: () => voi
 
   const chooseSheet = async (s: Sheet, presetNameToUse?: string) => {
     setSheet(s);
-    const m = await api.matchColumns(kind, s.headers, presetNameToUse);
+    // A Google Contacts or Outlook export is recognised by its headings and matched with the built-in preset
+    const found = contacts && !presetNameToUse ? await api.detectPreset(s.headers) : null;
+    setDetected(found);
+    const m = await api.matchColumns(kind, s.headers, presetNameToUse ?? found ?? undefined);
     setMapping(Object.fromEntries(Object.entries(m).map(([k, v]) => [k, v as string])));
     setStep('match');
   };
@@ -72,7 +78,8 @@ export function ImportDialog({ kind, onClose }: { kind: Kind; onClose: () => voi
     if (!sheet || !name) return;
     const m = await api.matchColumns(kind, sheet.headers, name);
     setMapping(Object.fromEntries(Object.entries(m).map(([k, v]) => [k, v as string])));
-    setPresetName(name);
+    setDetected(builtins.includes(name) ? name : null);
+    setPresetName(builtins.includes(name) ? '' : name);
   });
 
   const savePreset = () => void guard(async () => {
@@ -107,6 +114,13 @@ export function ImportDialog({ kind, onClose }: { kind: Kind; onClose: () => voi
     }
     setStep('report');
   });
+
+  /** Choosing a field for a column takes it away from the column that had it (except Types, Lists and Notes, which can combine columns). */
+  const chooseField = (i: number, field: string) => {
+    const next = { ...mapping, [String(i)]: field };
+    if (field && !['types', 'lists', 'notes'].includes(field)) for (const [k, v] of Object.entries(next)) if (k !== String(i) && v === field) next[k] = '';
+    setMapping(next);
+  };
 
   const sample = (i: number) => (sheet?.rows ?? []).slice(0, 3).map((r) => r[i]).filter(Boolean).join(' · ');
   const title = contacts ? 'Import Contacts' : 'Import Territories';
@@ -143,13 +157,15 @@ export function ImportDialog({ kind, onClose }: { kind: Kind; onClose: () => voi
           <label>Saved preset{' '}
             <select aria-label="Saved preset" value="" onChange={(e) => applyPreset(e.target.value)}>
               <option value="">— choose —</option>
-              {presets.map((p) => <option key={p}>{p}</option>)}
+              {builtins.length > 0 && <optgroup label="Built in">{builtins.map((p) => <option key={p}>{p}</option>)}</optgroup>}
+              {presets.length > 0 && <optgroup label="Saved by you">{presets.map((p) => <option key={p}>{p}</option>)}</optgroup>}
             </select>
           </label>
           <span className="spacer" style={{ flex: 1 }} />
           <input type="text" placeholder="Name for this matching" value={presetName} onChange={(e) => setPresetName(e.target.value)} aria-label="Preset name" style={{ maxWidth: 220 }} />
           <button className="btn" disabled={!presetName.trim() || busy} onClick={savePreset}>Save as Preset</button>
         </div>
+        {detected && <div className="ok" role="status" style={{ marginBottom: 8 }}>This looks like a <b>{detected}</b> export, so its columns were matched with the built-in {detected} preset. {detected === 'Google Contacts' ? 'Google lists phones in the order the contact has them, so check Office, Cell and Other Phone in the preview. ' : ''}Change any column below if you want it to go somewhere else.</div>}
         <p className="hint">Each column was matched by its heading. Change any that are wrong; choose “— don’t import —” to skip a column. A preset remembers the matching for files with the same headings.</p>
         <table className="data" aria-label="Column matching">
           <thead><tr><th>Column in the file</th><th>Examples</th><th>Goes into</th></tr></thead>
@@ -159,10 +175,10 @@ export function ImportDialog({ kind, onClose }: { kind: Kind; onClose: () => voi
                 <td>{h}</td>
                 <td className="hint">{sample(i)}</td>
                 <td>
-                  <select aria-label={`Match ${h}`} value={mapping[String(i)] ?? ''} onChange={(e) => setMapping({ ...mapping, [String(i)]: e.target.value })}>
+                  <select aria-label={`Match ${h}`} value={mapping[String(i)] ?? ''} onChange={(e) => chooseField(i, e.target.value)}>
                     <option value="">— don’t import —</option>
                     {fields.map((f) => (
-                      <option key={f.field} value={f.field}>{f.label}{taken.has(f.field) && mapping[String(i)] !== f.field ? ' (already matched)' : ''}</option>
+                      <option key={f.field} value={f.field}>{f.label}{taken.has(f.field) && mapping[String(i)] !== f.field && !['types', 'lists', 'notes'].includes(f.field) ? ' (used by another column: moves here)' : ''}</option>
                     ))}
                   </select>
                 </td>

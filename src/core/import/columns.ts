@@ -71,14 +71,15 @@ export function autoMatch<F extends string>(headers: string[], fields: { field: 
 
 /**
  * A saved mapping (preset) applied to a file: by header name, so the columns can be in another order.
- * Headers not in the preset fall back to matching by spelling.
+ * Headers not in the preset fall back to matching by spelling (not for the built-in Google and Outlook presets,
+ * which say exactly what each of their columns is).
  */
-export function applyPreset<F extends string>(headers: string[], preset: Record<string, F | ''>, fields: { field: F; synonyms: string[] }[], multi: Set<string> = new Set()): Record<number, F | ''> {
-  const auto = autoMatch(headers, fields, multi);
+export function applyPreset<F extends string>(headers: string[], preset: Record<string, F | ''>, fields: { field: F; synonyms: string[] }[], multi: Set<string> = new Set(), fallback = true): Record<number, F | ''> {
+  const auto = fallback ? autoMatch(headers, fields, multi) : null;
   const byName = new Map(Object.entries(preset).map(([h, f]) => [norm(h), f]));
   const out: Record<number, F | ''> = {};
   headers.forEach((h, i) => {
-    out[i] = byName.has(norm(h)) ? (byName.get(norm(h)) as F | '') : auto[i];
+    out[i] = byName.has(norm(h)) ? (byName.get(norm(h)) as F | '') : auto ? auto[i] : '';
   });
   return out;
 }
@@ -86,3 +87,56 @@ export function applyPreset<F extends string>(headers: string[], preset: Record<
 /** The mapping to save as a preset: header name → field. */
 export const presetFromMapping = <F extends string>(headers: string[], mapping: Record<number, F | ''>): Record<string, F | ''> =>
   Object.fromEntries(headers.map((h, i) => [h, mapping[i] ?? '']));
+
+/**
+ * Built-in matchings for the CSV files Google Contacts and Outlook export. They are applied by header name,
+ * so the columns can be in any order, and any column can still be changed by hand in the import window.
+ * Google fills "Phone 1/2/3" in the order the contact has them (the labels are not looked at), so they are
+ * matched to Office, Cell and Other Phone by position: the preview shows how they came out.
+ * `detect` lists headings that identify the format (several must be present).
+ */
+export interface BuiltinPreset {
+  name: string;
+  detect: string[];
+  mapping: Record<string, ContactField>;
+}
+
+export const BUILTIN_PRESETS: BuiltinPreset[] = [
+  {
+    name: 'Google Contacts',
+    detect: ['E-mail 1 - Value', 'Phone 1 - Value', 'Organization Name', 'Organization Title', 'Address 1 - Street', 'Labels', 'Given Name', 'Family Name', 'Group Membership', 'Organization 1 - Name'],
+    mapping: {
+      'First Name': 'first_name', 'Last Name': 'last_name', 'Given Name': 'first_name', 'Family Name': 'last_name', 'Name': 'name',
+      'Organization Name': 'company', 'Organization Title': 'title', 'Organization 1 - Name': 'company', 'Organization 1 - Title': 'title',
+      'E-mail 1 - Value': 'email',
+      'Phone 1 - Value': 'office_phone', 'Phone 2 - Value': 'cell_phone', 'Phone 3 - Value': 'other_phone',
+      'Address 1 - Street': 'street', 'Address 1 - Extended Address': 'street2', 'Address 1 - City': 'city', 'Address 1 - Region': 'state', 'Address 1 - Postal Code': 'zip',
+      'Website 1 - Value': 'website', 'Notes': 'notes', 'Labels': 'lists', 'Group Membership': 'lists',
+    },
+  },
+  {
+    name: 'Outlook',
+    detect: ['E-mail Address', 'Business Phone', 'Mobile Phone', 'Business Street', 'Company', 'Job Title', 'Business City', 'Business Postal Code', 'Categories', 'Web Page'],
+    mapping: {
+      'First Name': 'first_name', 'Last Name': 'last_name', 'Name': 'name',
+      'Company': 'company', 'Job Title': 'title', 'Web Page': 'website', 'Website': 'website', // Outlook's "Title" is Mr./Dr., not the job title
+      'E-mail Address': 'email', 'Email Address': 'email',
+      'Business Phone': 'office_phone', 'Mobile Phone': 'cell_phone', 'Home Phone': 'other_phone',
+      'Business Street': 'street', 'Business Street 2': 'street2', 'Business City': 'city', 'Business State': 'state', 'Business Postal Code': 'zip',
+      'Notes': 'notes', 'Categories': 'types',
+    },
+  },
+];
+
+const normHeader = (s: string) => s.toLowerCase().replace(/[^a-z0-9]/g, '');
+
+/** The built-in preset whose identifying headings (at least 3) are in this file, or null. */
+export function detectBuiltin(headers: string[]): BuiltinPreset | null {
+  const have = new Set(headers.map(normHeader));
+  let best: { preset: BuiltinPreset; hits: number } | null = null;
+  for (const preset of BUILTIN_PRESETS) {
+    const hits = preset.detect.filter((h) => have.has(normHeader(h))).length;
+    if (hits >= 3 && (!best || hits > best.hits)) best = { preset, hits };
+  }
+  return best?.preset ?? null;
+}

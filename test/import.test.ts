@@ -213,3 +213,59 @@ describe('export all', () => {
     expect(Buffer.from(t.base64, 'base64').toString('utf8')).toContain('ZIP,State,County,Sales Rep');
   });
 });
+
+describe('Google Contacts and Outlook files', () => {
+  const googleHeaders = ['First Name', 'Last Name', 'Organization Name', 'Organization Title', 'Notes', 'Labels', 'E-mail 1 - Label', 'E-mail 1 - Value', 'E-mail 2 - Value', 'Phone 1 - Label', 'Phone 1 - Value', 'Phone 2 - Value', 'Address 1 - Street', 'Address 1 - City', 'Address 1 - Region', 'Address 1 - Postal Code', 'Website 1 - Value'];
+  const outlookHeaders = ['First Name', 'Last Name', 'Title', 'Company', 'Job Title', 'E-mail Address', 'Business Phone', 'Mobile Phone', 'Business Street', 'Business City', 'Business State', 'Business Postal Code', 'Categories'];
+
+  it('recognises each format from its headings, and nothing else', async () => {
+    const { db } = sampleDb();
+    const api = createApi(db);
+    expect(api.detectPreset(googleHeaders)).toBe('Google Contacts');
+    expect(api.detectPreset(outlookHeaders)).toBe('Outlook');
+    expect(api.detectPreset(['Company', 'E-mail', 'Name'])).toBeNull();
+    expect(api.builtinPresets('contacts')).toEqual(['Google Contacts', 'Outlook']);
+    expect(api.builtinPresets('territories')).toEqual([]);
+  });
+
+  it('matches the Google columns, leaving the second email unused', () => {
+    const { db } = sampleDb();
+    const m = createApi(db).matchColumns('contacts', googleHeaders, 'Google Contacts') as Record<number, string>;
+    expect(googleHeaders.map((_h, i) => m[i])).toEqual(['first_name', 'last_name', 'company', 'title', 'notes', 'lists', '', 'email', '', '', 'office_phone', 'cell_phone', 'street', 'city', 'state', 'zip', 'website']);
+  });
+
+  it("Outlook's Title (Mr./Dr.) is not taken as the job title", () => {
+    const { db } = sampleDb();
+    const m = createApi(db).matchColumns('contacts', outlookHeaders, 'Outlook') as Record<number, string>;
+    expect(m[2]).not.toBe('title');
+    expect(m[4]).toBe('title');
+    expect(m[6]).toBe('office_phone');
+    expect(m[7]).toBe('cell_phone');
+    expect(m[12]).toBe('types');
+  });
+
+  it("Google's labels become lists, without its own * labels", async () => {
+    const db = openDatabase(':memory:');
+    const api = createApi(db);
+    const wb = await api.readImportFile('g.csv', csv([googleHeaders.join(','), 'Eve,Test,Acme,Buyer,,* myContacts ::: Spring Show ::: Clients,Work,eve@acme-example.com,,Work,614 555 0100,,1 Main St,Dayton,OH,45414,acme-example.com']));
+    const mapping = api.matchColumns('contacts', wb.sheets[0].headers, 'Google Contacts') as never;
+    const r = await api.importContacts(wb.sheets[0], mapping, { mode: 'add', source: 'g.csv' });
+    expect(r.report.added).toBe(1);
+    expect(api.listLists().map((l) => l.name).sort()).toEqual(['Clients', 'Spring Show']);
+    expect(api.getContact(1).office_phone).toBe('614-555-0100');
+  });
+
+  it('exports files in the other service\'s format, and they import back', async () => {
+    const { db } = sampleDb();
+    const api = createApi(db);
+    for (const [format, preset] of [['google', 'Google Contacts'], ['outlook', 'Outlook']] as const) {
+      const f = await api.exportContacts(format);
+      const wb = await api.readImportFile(f.fileName, f.base64);
+      const sheet = wb.sheets[0];
+      expect(api.detectPreset(sheet.headers)).toBe(preset);
+      const preview = api.previewImport(sheet, api.matchColumns('contacts', sheet.headers, preset) as never, 'add');
+      expect(preview.total).toBe(api.countContacts());
+      expect(preview.rows.some((r) => r.values.email === 'dana.whitfield@brightline-example.com' && r.values.office_phone === '937-555-0142')).toBe(true);
+    }
+  });
+});

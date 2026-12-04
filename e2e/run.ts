@@ -476,6 +476,52 @@ const CHECKS: [string, (p: Page) => Promise<void>][] = [
     expectEq(csv.includes('dana.whitfield@brightline-example.com'), true, 'has contacts');
   }],
 
+  ['a Google Contacts file is recognised; any column can be re-chosen, and the chosen field moves', async (p) => {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'contacts-e2e-g-'));
+    const file = path.join(dir, 'google.csv');
+    fs.writeFileSync(file, [
+      'First Name,Last Name,Organization Name,Organization Title,Labels,E-mail 1 - Value,E-mail 2 - Value,Phone 1 - Value,Address 1 - Region,Address 1 - Postal Code',
+      'Una,Example,Harbor Example Foam,Buyer,* myContacts ::: Spring Show,una.work@harbor-example.com,una.home@harbor-example.com,617 555 0166,MA,2134',
+    ].join('\n'));
+    await p.getByRole('button', { name: 'Settings' }).click();
+    await p.getByRole('button', { name: 'Import Contacts…' }).click();
+    const d = p.getByRole('dialog');
+    await d.getByLabel('File to import').setInputFiles(file);
+    await d.getByRole('table', { name: 'Column matching' }).waitFor();
+    await d.getByText('This looks like a Google Contacts export').waitFor();
+    expectEq(await d.getByLabel('Match E-mail 1 - Value').inputValue(), 'email', 'first email');
+    expectEq(await d.getByLabel('Match Organization Name').inputValue(), 'company', 'company');
+    expectEq(await d.getByLabel('Match Labels').inputValue(), 'lists', 'labels as lists');
+    // On the fly: use the second email instead; the first column lets go of Email
+    await d.getByLabel('Match E-mail 2 - Value').selectOption('email');
+    expectEq(await d.getByLabel('Match E-mail 1 - Value').inputValue(), '', 'first email released');
+    await d.getByRole('button', { name: 'Preview' }).click();
+    const prev = d.getByRole('table', { name: 'Import preview' });
+    await prev.waitFor();
+    expectEq((await prev.textContent())!.includes('una.home@harbor-example.com'), true, 'second email used');
+    expectEq((await prev.textContent())!.includes('02134'), true, 'ZIP leading zero');
+    await d.getByRole('button', { name: 'Next' }).click();
+    await d.getByRole('button', { name: 'Import', exact: true }).click();
+    await d.getByRole('status', { name: 'Import report' }).waitFor();
+    await d.getByRole('button', { name: 'Close' }).click();
+    await p.getByRole('button', { name: 'Contacts', exact: true }).click();
+    await openContact(p, 'Una Example');
+    expectEq(await p.getByLabel('In list Spring Show').isChecked(), true, 'label became a list');
+  }],
+
+  ['export a file Google or Outlook can import', async (p) => {
+    await p.getByRole('button', { name: 'Settings' }).click();
+    await p.getByRole('button', { name: 'Export All Contacts…' }).click();
+    const [g] = await Promise.all([p.waitForEvent('download'), p.getByRole('button', { name: 'For Google Contacts (.csv)' }).click()]);
+    const gcsv = fs.readFileSync((await g.path())!, 'utf8');
+    expectEq(gcsv.split('\r\n')[0].includes('E-mail 1 - Value'), true, 'Google header');
+    expectEq(gcsv.includes('dana.whitfield@brightline-example.com'), true, 'has contacts');
+    await p.getByRole('button', { name: 'Export All Contacts…' }).click();
+    const [o] = await Promise.all([p.waitForEvent('download'), p.getByRole('button', { name: 'For Outlook (.csv)' }).click()]);
+    const ocsv = fs.readFileSync((await o.path())!, 'utf8');
+    expectEq(ocsv.split('\r\n')[0].includes('E-mail Address'), true, 'Outlook header');
+  }],
+
   ['delete asks first and can be undone', async (p) => {
     await openContact(p, 'Jo Price');
     p.once('dialog', (d) => void d.accept());

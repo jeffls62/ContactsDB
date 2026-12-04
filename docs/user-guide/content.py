@@ -640,10 +640,16 @@ blocks([
     ('Importing', [('steps', [
         ('Click **File → Import Contacts…** (or **Import Contacts…** on the **Settings** tab).', 'The import window opens.'),
         ('Choose the file. If it is a workbook with several sheets, click the sheet to import.', 'See [[fig-importmatch|Matching the Columns of a File]]: each column is matched by its heading.'),
-        ('Check the matching. Change any column that is wrong, or choose **— don\'t import —**. To reuse the matching later, type a name and click **Save as Preset**.', 'A saved preset is offered in **Saved preset** for files with the same headings.'),
+        ('Check the matching. Change any column that is wrong, or choose **— don\'t import —**. Choosing a field that another column already has moves it to this column. To reuse the matching later, type a name and click **Save as Preset**.', 'A saved preset is offered in **Saved preset** for files with the same headings.'),
         ('Click **Preview**.', 'The first rows are shown as they will be saved, with duplicates and values to look at marked.'),
         ('Click **Next**. Choose **Add to what is there** (or **Replace everything**), and, if wanted, a distribution list to put the imported contacts in.', 'The options are set.'),
         ('Click **Import**.', 'The report shows how many contacts were added and how many duplicates were held.'),
+    ])]),
+    ('Google Contacts and Outlook Files', [('bullets', [
+        'A CSV exported from Google Contacts or Outlook is recognised by its headings and matched with the built-in **Google Contacts** or **Outlook** preset; a message above the table says so. The presets are also in **Saved preset**, under **Built in**.',
+        'Google lists phones in the order the contact has them, so Phone 1, 2 and 3 go to Office, Cell and Other Phone: check them in the preview, and change the matching if a number is in the wrong place.',
+        'A second email column (such as E-mail 2) is not imported unless you choose it for **Email** instead of the first.',
+        'Google\'s Labels become distribution lists; Outlook\'s Categories become types.',
     ])]),
     ('What the Import Fixes', [('bullets', [
         'Phone numbers in the standard format; emails trimmed and in lower case; extra spaces and invisible characters removed.',
@@ -694,8 +700,9 @@ blocks([
     ('Exporting', [('steps', [
         ('Click **File → Export All Contacts…** (or **Export Territories…**).', 'A window asks for the format.'),
         ('Click **Excel (.xlsx)** or **CSV (.csv)**.', 'The file is saved by the browser\'s download.'),
+        ('To bring the contacts into another service, click **For Google Contacts (.csv)** or **For Outlook (.csv)** instead.', 'The file uses that service\'s column names, so it can be imported there.'),
     ])]),
-    ('Note', 'The contacts file includes each contact\'s types and lists, and has a Sales Rep column only when sales reps and territories are on.'),
+    ('Note', 'The Excel and CSV contacts files include each contact\'s types and lists, and have a Sales Rep column only when sales reps and territories are on. The Google and Outlook files keep only what those services have a place for: name, company, title, email, phones, address, web site and notes. Google gets your lists as Labels; Outlook gets your types as Categories. Opt-out settings, sales rep and the dates are not included.'),
 ])
 
 h2('Getting Updates', 'updates')

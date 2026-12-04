@@ -20,10 +20,10 @@ import { UserError } from './errors';
 import * as validate from './validate';
 import * as lists from './lists';
 import { readTable, type Sheet } from './import/readTable';
-import { applyPreset, autoMatch, CONTACT_FIELDS, MULTI_FIELDS, TERRITORY_FIELDS } from './import/columns';
+import { applyPreset, autoMatch, BUILTIN_PRESETS, detectBuiltin, CONTACT_FIELDS, MULTI_FIELDS, TERRITORY_FIELDS } from './import/columns';
 import * as contactImport from './import/importContacts';
 import { importTerritories, type TerritoryMapping } from './import/importTerritories';
-import { contactTable, territoryTable, toCsv, toXlsx } from './exportAll';
+import { contactTable, googleTable, outlookTable, territoryTable, toCsv, toXlsx } from './exportAll';
 import { loadSampleData } from './sample';
 
 /** What the desktop app adds around an import: a backup first, and the report saved as a file. */
@@ -132,9 +132,15 @@ export function createApi(db: DB, fetchFn: typeof fetch = (...a) => fetch(...a),
     matchColumns: (kind: PresetKind, headers: string[], presetName?: string) => {
       const fields = kind === 'contacts' ? CONTACT_FIELDS : TERRITORY_FIELDS;
       const multi = kind === 'contacts' ? (MULTI_FIELDS as Set<string>) : new Set<string>();
+      const builtin = kind === 'contacts' && presetName ? BUILTIN_PRESETS.find((b) => b.name === presetName) : undefined;
+      if (builtin) return applyPreset(headers, builtin.mapping, fields as { field: string; synonyms: string[] }[], multi, false);
       const preset = presetName ? db.prepare('SELECT mapping FROM import_presets WHERE kind = ? AND name = ?').get(kind, presetName) as { mapping: string } | undefined : undefined;
       return preset ? applyPreset(headers, JSON.parse(preset.mapping), fields as { field: string; synonyms: string[] }[], multi) : autoMatch(headers, fields as { field: string; synonyms: string[] }[], multi);
     },
+    /** Names of the built-in matchings (Google Contacts, Outlook), for the contacts import. */
+    builtinPresets: (kind: PresetKind) => (kind === 'contacts' ? BUILTIN_PRESETS.map((b) => b.name) : []),
+    /** The built-in matching these headings look like (a Google or Outlook export), or null. */
+    detectPreset: (headers: string[]) => detectBuiltin(headers)?.name ?? null,
     listPresets: (kind: PresetKind) => (db.prepare('SELECT name FROM import_presets WHERE kind = ? ORDER BY name COLLATE NOCASE').all(kind) as { name: string }[]).map((r) => r.name),
     savePreset: (kind: PresetKind, name: string, preset: Record<string, string>) => {
       const n = name.trim();
@@ -164,7 +170,9 @@ export function createApi(db: DB, fetchFn: typeof fetch = (...a) => fetch(...a),
       undo.record(`Duplicates: ${{ keep: 'keep existing', imported: 'use imported', both: 'keep both', fill: 'fill blanks' }[action]} for all`, () => contactImport.resolveAllHeld(db, action), { tab: 'contacts' }),
 
     // ---- export everything ----
-    exportContacts: async (format: 'csv' | 'xlsx'): Promise<SavedFile> => {
+    exportContacts: async (format: 'csv' | 'xlsx' | 'google' | 'outlook'): Promise<SavedFile> => {
+      if (format === 'google') return { fileName: 'contacts-for-google.csv', mime: 'text/csv', base64: toBase64(toCsv(googleTable(db))) };
+      if (format === 'outlook') return { fileName: 'contacts-for-outlook.csv', mime: 'text/csv', base64: toBase64(toCsv(outlookTable(db))) };
       const t = contactTable(db);
       return format === 'csv'
         ? { fileName: 'contacts.csv', mime: 'text/csv', base64: toBase64(toCsv(t)) }

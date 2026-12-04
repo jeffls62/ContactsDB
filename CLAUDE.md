@@ -23,6 +23,7 @@ repository.
   `repLabel()` gives "KLM – Kim Lee". Dialogs are opened by `openDialog()` in `App.tsx` (File menu via
   `window.contactsApp.onMenu`, and buttons in Settings → Data, which is also how the browser checks open them).
   User guide rebuilt for all of it (version 1.0.0, set by the owner; not yet released).
+- **After 1.0.0 (branch `claude/vigilant-lovelace-6m3gyd`, not yet released):** built-in Google Contacts / Outlook import presets with auto-detection (`BUILTIN_PRESETS` in `src/core/import/columns.ts`; the preset names come from `api.builtinPresets`/`detectPreset`), choosing a field in the import window moves it from the column that had it, Google labels split on ` ::: `, and exports in Google and Outlook CSV formats (`googleTable`/`outlookTable` in `src/core/exportAll.ts`). Header names are from memory of those services' exports: check them against real exports. Later ideas: vCard import/export, mailing-service export layouts, call lists, optional live Google/Microsoft pull.
 - **Left**: owner's real-data check of the import and lists, version number, merge to `main`.
 
 ## Planned (next version)

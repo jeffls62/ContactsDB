@@ -5,5 +5,5 @@ export const READ_ONLY_METHODS: ReadonlySet<string> = new Set([
   'appInfo', 'undoState', 'settings', 'listContacts', 'getContact', 'companyMatch', 'parseSignature', 'checkValues', 'contactProblems', 'checkData', 'readSignatureImage', 'lookupAddress',
   'listTypes', 'listReps', 'listSalespeople', 'listTerritories', 'repForCounty', 'emailList', 'emailListCsv', 'countContacts',
   'countTerritories', 'listLists', 'getList', 'listMembers', 'countMatching', 'contactLists', 'listsThatWouldSend',
-  'readImportFile', 'matchColumns', 'listPresets', 'previewImport', 'countHeld', 'listHeld', 'exportContacts', 'exportTerritories',
+  'readImportFile', 'matchColumns', 'listPresets', 'builtinPresets', 'detectPreset', 'previewImport', 'countHeld', 'listHeld', 'exportContacts', 'exportTerritories',
 ]);

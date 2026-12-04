@@ -46,6 +46,8 @@ merge field by field (with "apply to all remaining" for the simple choices).
 **File → Import Territories…** loads the ZIP / state / county → sales rep table the same way, and
 **File → Export All Contacts…** / **Export Territories…** save everything as Excel or CSV.
 
+A CSV exported from **Google Contacts** or **Outlook** is recognised and matched with a built-in preset; any column can still be changed by hand. **File → Export All Contacts…** can also write a CSV that Google Contacts or Outlook can import.
+
 On first start you can also try the app with **made-up sample data**.
 
 ## Development

@@ -119,12 +119,12 @@ export const cleanInitials = (v: unknown): string => {
   return /^-*$/.test(s) ? '' : s;
 };
 
-/** Splits a cell holding several values ("Injection Molding; Thermoforming"). */
+/** Splits a cell holding several values ("Injection Molding; Thermoforming", or Google's "A ::: B"). */
 export const splitList = (v: unknown): string[] =>
   cleanText(v)
-    .split(/\s*[;|\n]\s*/)
+    .split(/\s*(?:[;|\n]|:::)\s*/)
     .map((s) => s.trim())
-    .filter(Boolean);
+    .filter((s) => s && !s.startsWith('* ')); // Google's own labels ("* myContacts") are not lists
 
 export function bump(r: CleanReport, what: string, n = 1) {
   r.cleaned[what] = (r.cleaned[what] ?? 0) + n;
