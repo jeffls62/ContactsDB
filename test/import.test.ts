@@ -228,16 +228,16 @@ describe('Google Contacts and Outlook files', () => {
     expect(api.builtinPresets('territories')).toEqual([]);
   });
 
-  it('matches the Google columns, leaving the second email unused', () => {
+  it('matches the Google columns: phones by their label, a second email kept in the notes', () => {
     const { db } = sampleDb();
     const m = createApi(db).matchColumns('contacts', googleHeaders, 'Google Contacts') as Record<number, string>;
-    expect(googleHeaders.map((_h, i) => m[i])).toEqual(['first_name', 'last_name', 'company', 'title', 'notes', 'lists', '', 'email', '', '', 'office_phone', 'cell_phone', 'street', 'city', 'state', 'zip', 'website']);
+    expect(googleHeaders.map((_h, i) => m[i])).toEqual(['first_name', 'last_name', 'company', 'title', 'notes', 'lists', '', 'email', 'email_2', '', 'phone_by_label', 'phone_by_label', 'street', 'city', 'state', 'zip', 'website']);
   });
 
   it("Outlook's Title (Mr./Dr.) is not taken as the job title", () => {
     const { db } = sampleDb();
     const m = createApi(db).matchColumns('contacts', outlookHeaders, 'Outlook') as Record<number, string>;
-    expect(m[2]).not.toBe('title');
+    expect(m[2]).toBe('name_prefix');
     expect(m[4]).toBe('title');
     expect(m[6]).toBe('office_phone');
     expect(m[7]).toBe('cell_phone');
@@ -267,5 +267,29 @@ describe('Google Contacts and Outlook files', () => {
       expect(preview.total).toBe(api.countContacts());
       expect(preview.rows.some((r) => r.values.email === 'dana.whitfield@brightline-example.com' && r.values.office_phone === '937-555-0142')).toBe(true);
     }
+  });
+});
+
+describe('Google rows as Google really writes them', () => {
+  it('phones go by their label, several values in a cell take the first, names and a second email are kept', async () => {
+    const db = openDatabase(':memory:');
+    const api = createApi(db);
+    const h = ['First Name', 'Middle Name', 'Last Name', 'Name Prefix', 'Name Suffix', 'Labels', 'E-mail 1 - Value', 'E-mail 2 - Value', 'Phone 1 - Label', 'Phone 1 - Value', 'Phone 2 - Label', 'Phone 2 - Value', 'Phone 3 - Label', 'Phone 3 - Value'];
+    const rows = [
+      'Dana,Q,Example,Dr,PE,Family ::: * family ::: * myContacts,a@x-example.com ::: b@x-example.com,home@x-example.com,Mobile,+1 317-223-8276 ::: 317-223-8276,Work,317 489 0663,Home,(317) 555-0101',
+      'Fax,,Person,,,* myContacts,f@x-example.com,,Work Fax,317 555 0102,Mobile,317 555 0103,Mobile,317 555 0104',
+    ];
+    const wb = await api.readImportFile('g.csv', csv([h.join(','), ...rows]));
+    const sheet = wb.sheets[0];
+    const mapping = api.matchColumns('contacts', sheet.headers, 'Google Contacts') as never;
+    await api.importContacts(sheet, mapping, { mode: 'add', source: 'g.csv' });
+    const [a, b] = [api.getContact(1), api.getContact(2)];
+    expect([a.cell_phone, a.office_phone, a.other_phone]).toEqual(['317-223-8276', '317-489-0663', '317-555-0101']);
+    expect(a.email).toBe('a@x-example.com');
+    expect(a.name).toBe('Dr Dana Q Example PE');
+    expect(a.notes).toBe('Email 2: home@x-example.com');
+    expect(api.listLists().map((l) => l.name)).toEqual(['Family']);
+    // fax is not imported; a second Mobile goes to Other Phone
+    expect([b.cell_phone, b.office_phone, b.other_phone]).toEqual(['317-555-0103', '', '317-555-0104']);
   });
 });

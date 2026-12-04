@@ -118,7 +118,7 @@ export function ImportDialog({ kind, onClose }: { kind: Kind; onClose: () => voi
   /** Choosing a field for a column takes it away from the column that had it (except Types, Lists and Notes, which can combine columns). */
   const chooseField = (i: number, field: string) => {
     const next = { ...mapping, [String(i)]: field };
-    if (field && !['types', 'lists', 'notes'].includes(field)) for (const [k, v] of Object.entries(next)) if (k !== String(i) && v === field) next[k] = '';
+    if (field && !['types', 'lists', 'notes', 'phone_by_label', 'email_2'].includes(field)) for (const [k, v] of Object.entries(next)) if (k !== String(i) && v === field) next[k] = '';
     setMapping(next);
   };
 
@@ -165,7 +165,7 @@ export function ImportDialog({ kind, onClose }: { kind: Kind; onClose: () => voi
           <input type="text" placeholder="Name for this matching" value={presetName} onChange={(e) => setPresetName(e.target.value)} aria-label="Preset name" style={{ maxWidth: 220 }} />
           <button className="btn" disabled={!presetName.trim() || busy} onClick={savePreset}>Save as Preset</button>
         </div>
-        {detected && <div className="ok" role="status" style={{ marginBottom: 8 }}>This looks like a <b>{detected}</b> export, so its columns were matched with the built-in {detected} preset. {detected === 'Google Contacts' ? 'Google lists phones in the order the contact has them, so check Office, Cell and Other Phone in the preview. ' : ''}Change any column below if you want it to go somewhere else.</div>}
+        {detected && <div className="ok" role="status" style={{ marginBottom: 8 }}>This looks like a <b>{detected}</b> export, so its columns were matched with the built-in {detected} preset. {detected === 'Google Contacts' ? 'Phones go by their type (Mobile → Cell, Work or Main → Office, others → Other). ' : ''}Change any column below if you want it to go somewhere else.</div>}
         <p className="hint">Each column was matched by its heading. Change any that are wrong; choose “— don’t import —” to skip a column. A preset remembers the matching for files with the same headings.</p>
         <table className="data" aria-label="Column matching">
           <thead><tr><th>Column in the file</th><th>Examples</th><th>Goes into</th></tr></thead>
@@ -178,7 +178,7 @@ export function ImportDialog({ kind, onClose }: { kind: Kind; onClose: () => voi
                   <select aria-label={`Match ${h}`} value={mapping[String(i)] ?? ''} onChange={(e) => chooseField(i, e.target.value)}>
                     <option value="">— don’t import —</option>
                     {fields.map((f) => (
-                      <option key={f.field} value={f.field}>{f.label}{taken.has(f.field) && mapping[String(i)] !== f.field && !['types', 'lists', 'notes'].includes(f.field) ? ' (used by another column: moves here)' : ''}</option>
+                      <option key={f.field} value={f.field}>{f.label}{taken.has(f.field) && mapping[String(i)] !== f.field && !['types', 'lists', 'notes', 'phone_by_label', 'email_2'].includes(f.field) ? ' (used by another column: moves here)' : ''}</option>
                     ))}
                   </select>
                 </td>

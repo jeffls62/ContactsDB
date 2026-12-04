@@ -56,6 +56,15 @@ export interface ImportReport extends CleanReport {
   salespeopleAdded: string[];
 }
 
+/** Which phone box a label belongs in: Mobile/Cell → Cell Phone, Work/Main/Company → Office Phone, fax → not imported, the rest → Other Phone. */
+export function phoneKind(label: string): 'cell_phone' | 'office_phone' | 'other_phone' | 'fax' {
+  const l = label.toLowerCase();
+  if (/fax/.test(l)) return 'fax';
+  if (/mobile|cell|iphone|android/.test(l)) return 'cell_phone';
+  if (/work|main|company|office|business/.test(l)) return 'office_phone';
+  return 'other_phone';
+}
+
 const labelOf = (f: ContactField) => CONTACT_FIELDS.find((x) => x.field === f)?.label ?? f;
 
 /** Checks a mapping makes sense before anything is read. */
@@ -64,7 +73,7 @@ export function checkMapping(mapping: ContactMapping): void {
   if (!used.some((f) => ['email', 'name', 'first_name', 'last_name', 'company'].includes(f))) {
     throw new UserError('Match at least one of these columns: Email, Full Name, First Name, Last Name or Company.');
   }
-  const once = used.filter((f) => !['types', 'lists', 'notes'].includes(f));
+  const once = used.filter((f) => !['types', 'lists', 'notes', 'phone_by_label', 'email_2'].includes(f));
   const twice = once.filter((f, i) => once.indexOf(f) !== i);
   if (twice.length) throw new UserError(`${labelOf(twice[0])} is matched to more than one column. Choose one.`);
 }
@@ -73,29 +82,44 @@ export function checkMapping(mapping: ContactMapping): void {
 export function prepareRow(db: DB, headers: string[], cells: string[], mapping: ContactMapping, rowNo: number, report: CleanReport = emptyReport()): PreparedRow {
   const format = getPhoneFormat(db);
   const get = (f: ContactField) => headers.map((_h, i) => (mapping[String(i)] === f ? cells[i] ?? '' : null)).filter((v): v is string => v !== null);
-  const one = (f: ContactField) => cleanText(get(f).find((v) => cleanText(v)) ?? '');
+  // Google puts several values in one cell ("a ::: b"): a single-value field takes the first
+  const one = (f: ContactField) => cleanText((get(f).find((v) => cleanText(v)) ?? '').split(/\s*:::\s*/)[0]);
+  // Phones whose type is in a label column next to them (Google: "Phone 1 - Label" / "Phone 1 - Value")
+  const labelled = headers.flatMap((h, i) => {
+    if (mapping[String(i)] !== 'phone_by_label') return [];
+    const labelAt = headers.findIndex((x) => x.toLowerCase() === h.replace(/value$/i, 'Label').toLowerCase());
+    return [{ value: cleanText((cells[i] ?? '').split(/\s*:::\s*/)[0]), label: labelAt >= 0 ? cleanText(cells[labelAt] ?? '') : '' }];
+  }).filter((p) => p.value);
   const local: CleanReport = emptyReport();
   const nameText = one('name');
   let first = one('first_name');
   let last = one('last_name');
   if (nameText && !first && !last) ({ first, last } = splitName(nameText));
   const who = `Row ${rowNo} (${nameText || `${first} ${last}`.trim() || one('company') || one('email') || 'no name'})`;
+  const phones = { cell_phone: one('cell_phone'), office_phone: one('office_phone'), other_phone: one('other_phone') };
+  for (const p of labelled) {
+    const kind = phoneKind(p.label);
+    if (kind === 'fax') continue;
+    const slot = !phones[kind] ? kind : !phones.other_phone ? 'other_phone' : null;
+    if (slot) phones[slot] = p.value;
+    else local.notes.push(`${who}: a further phone number (${p.value}) was not imported.`);
+  }
 
   const state = cleanState(one('state'));
-  const office = cleanOfficePhone(one('office_phone'), one('office_ext'), format, local, who);
+  const office = cleanOfficePhone(phones.office_phone, one('office_ext'), format, local, who);
   const street = [one('street'), one('street2')].filter(Boolean).join(', ');
   const values: ContactPatch = {
     company: one('company'),
-    name: nameText || `${first} ${last}`.trim(),
+    name: nameText || [one('name_prefix'), first, one('middle_name'), last, one('name_suffix')].filter(Boolean).join(' '),
     first_name: first,
     last_name: last,
     title: one('title'),
     website: one('website').replace(/\/$/, ''),
     email: cleanEmail(one('email'), local, who),
-    cell_phone: cleanPhone(one('cell_phone'), format, local, who, 'Cell Phone'),
+    cell_phone: cleanPhone(phones.cell_phone, format, local, who, 'Cell Phone'),
     office_phone: office.number,
     office_ext: office.ext,
-    other_phone: cleanPhone(one('other_phone'), format, local, who, 'Other Phone'),
+    other_phone: cleanPhone(phones.other_phone, format, local, who, 'Other Phone'),
     street,
     city: one('city'),
     state,
@@ -103,7 +127,7 @@ export function prepareRow(db: DB, headers: string[], cells: string[], mapping: 
     county: one('county').replace(/\s+county$/i, ''),
     sales_rep: cleanInitials(one('sales_rep')),
     marketing_opt_out: cleanFlag(one('marketing_opt_out')),
-    notes: get('notes').map(cleanText).filter(Boolean).join('; '),
+    notes: [...get('notes').map(cleanText), ...get('email_2').flatMap((v) => v.split(/\s*:::\s*/).map(cleanText).filter(Boolean).map((e) => `Email 2: ${e}`))].filter(Boolean).join('; '),
   };
   if (values.county) values.county_source = 'import';
   const types = [...new Set(get('types').flatMap(splitList))];

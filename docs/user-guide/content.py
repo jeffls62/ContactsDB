@@ -647,8 +647,9 @@ blocks([
     ])]),
     ('Google Contacts and Outlook Files', [('bullets', [
         'A CSV exported from Google Contacts or Outlook is recognised by its headings and matched with the built-in **Google Contacts** or **Outlook** preset; a message above the table says so. The presets are also in **Saved preset**, under **Built in**.',
-        'Google lists phones in the order the contact has them, so Phone 1, 2 and 3 go to Office, Cell and Other Phone: check them in the preview, and change the matching if a number is in the wrong place.',
-        'A second email column (such as E-mail 2) is not imported unless you choose it for **Email** instead of the first.',
+        'Phones are matched by their type: in a Google file, **Mobile** goes to Cell Phone, **Work** or **Main** to Office Phone, and **Home** or anything else to Other Phone (fax numbers are not imported). It does not matter which of Phone 1, 2 or 3 a number is in.',
+        'Where Google puts several values in one cell (separated by :::), the first is used.',
+        'Middle name, prefix and suffix are added to the Full Name. A second email is added to Notes as "Email 2: …". Birthday, nickname, photo and a second address are not imported; you can still pick any column in the import window.',
         'Google\'s Labels become distribution lists; Outlook\'s Categories become types.',
     ])]),
     ('What the Import Fixes', [('bullets', [

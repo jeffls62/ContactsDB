@@ -3,7 +3,8 @@
 
 export type ContactField =
   | 'name' | 'first_name' | 'last_name' | 'company' | 'title' | 'website' | 'email'
-  | 'cell_phone' | 'office_phone' | 'office_ext' | 'other_phone'
+  | 'cell_phone' | 'office_phone' | 'office_ext' | 'other_phone' | 'phone_by_label'
+  | 'middle_name' | 'name_prefix' | 'name_suffix' | 'email_2'
   | 'street' | 'street2' | 'city' | 'state' | 'zip' | 'county' | 'sales_rep'
   | 'types' | 'lists' | 'marketing_opt_out' | 'notes' | 'date';
 
@@ -26,6 +27,11 @@ export const CONTACT_FIELDS: FieldInfo[] = [
   { field: 'office_phone', label: 'Office Phone', synonyms: ['office phone', 'phone', 'work phone', 'business phone', 'telephone', 'tel', 'phone number', 'main phone', 'direct', 'direct phone'] },
   { field: 'office_ext', label: 'Office Ext', synonyms: ['ext', 'extension', 'office phone ext', 'office ext', 'phone ext', 'phone extension'] },
   { field: 'other_phone', label: 'Other Phone', synonyms: ['other phone', 'home phone', 'phone 2', 'alternate phone', 'other'] },
+  { field: 'middle_name', label: 'Middle Name (part of Full Name)', synonyms: ['middle name', 'middle', 'additional name'] },
+  { field: 'name_prefix', label: 'Name Prefix, e.g. Dr. (part of Full Name)', synonyms: ['name prefix', 'prefix'] },
+  { field: 'name_suffix', label: 'Name Suffix, e.g. PE (part of Full Name)', synonyms: ['name suffix', 'suffix'] },
+  { field: 'email_2', label: 'Second Email (added to Notes)', synonyms: ['email 2', 'e-mail 2 address', 'e-mail 2 - value', 'email 2 value'] },
+  { field: 'phone_by_label', label: 'Phone (by its label)', synonyms: [] },
   { field: 'street', label: 'Street Address', synonyms: ['street', 'street address', 'address', 'address 1', 'address line 1', 'mailing address', 'business street', 'street 1'] },
   { field: 'street2', label: 'Street Address 2', synonyms: ['address 2', 'address line 2', 'street 2', 'suite', 'business street 2'] },
   { field: 'city', label: 'City', synonyms: ['city', 'town', 'business city'] },
@@ -41,7 +47,7 @@ export const CONTACT_FIELDS: FieldInfo[] = [
 ];
 
 /** Fields that may take several columns (their values are combined). */
-export const MULTI_FIELDS = new Set<ContactField>(['types', 'lists', 'notes']);
+export const MULTI_FIELDS = new Set<ContactField>(['types', 'lists', 'notes', 'phone_by_label', 'email_2']);
 
 export type TerritoryField = 'zip' | 'state' | 'county' | 'sales_rep';
 export const TERRITORY_FIELDS: { field: TerritoryField; label: string; synonyms: string[] }[] = [
@@ -91,8 +97,8 @@ export const presetFromMapping = <F extends string>(headers: string[], mapping: 
 /**
  * Built-in matchings for the CSV files Google Contacts and Outlook export. They are applied by header name,
  * so the columns can be in any order, and any column can still be changed by hand in the import window.
- * Google fills "Phone 1/2/3" in the order the contact has them (the labels are not looked at), so they are
- * matched to Office, Cell and Other Phone by position: the preview shows how they came out.
+ * Google's "Phone 1/2/3 - Value" columns come with a label column ("Mobile", "Work", "Home"...), so they use
+ * "Phone (by its label)": a Mobile number goes to Cell Phone, Work or Main to Office Phone, the rest to Other Phone.
  * `detect` lists headings that identify the format (several must be present).
  */
 export interface BuiltinPreset {
@@ -107,9 +113,11 @@ export const BUILTIN_PRESETS: BuiltinPreset[] = [
     detect: ['E-mail 1 - Value', 'Phone 1 - Value', 'Organization Name', 'Organization Title', 'Address 1 - Street', 'Labels', 'Given Name', 'Family Name', 'Group Membership', 'Organization 1 - Name'],
     mapping: {
       'First Name': 'first_name', 'Last Name': 'last_name', 'Given Name': 'first_name', 'Family Name': 'last_name', 'Name': 'name',
+      'Middle Name': 'middle_name', 'Additional Name': 'middle_name', 'Name Prefix': 'name_prefix', 'Name Suffix': 'name_suffix',
+      'E-mail 2 - Value': 'email_2', 'E-mail 3 - Value': 'email_2', 'E-mail 4 - Value': 'email_2',
       'Organization Name': 'company', 'Organization Title': 'title', 'Organization 1 - Name': 'company', 'Organization 1 - Title': 'title',
       'E-mail 1 - Value': 'email',
-      'Phone 1 - Value': 'office_phone', 'Phone 2 - Value': 'cell_phone', 'Phone 3 - Value': 'other_phone',
+      'Phone 1 - Value': 'phone_by_label', 'Phone 2 - Value': 'phone_by_label', 'Phone 3 - Value': 'phone_by_label',
       'Address 1 - Street': 'street', 'Address 1 - Extended Address': 'street2', 'Address 1 - City': 'city', 'Address 1 - Region': 'state', 'Address 1 - Postal Code': 'zip',
       'Website 1 - Value': 'website', 'Notes': 'notes', 'Labels': 'lists', 'Group Membership': 'lists',
     },
@@ -119,7 +127,9 @@ export const BUILTIN_PRESETS: BuiltinPreset[] = [
     detect: ['E-mail Address', 'Business Phone', 'Mobile Phone', 'Business Street', 'Company', 'Job Title', 'Business City', 'Business Postal Code', 'Categories', 'Web Page'],
     mapping: {
       'First Name': 'first_name', 'Last Name': 'last_name', 'Name': 'name',
-      'Company': 'company', 'Job Title': 'title', 'Web Page': 'website', 'Website': 'website', // Outlook's "Title" is Mr./Dr., not the job title
+      'Company': 'company', 'Job Title': 'title', 'Web Page': 'website', 'Website': 'website',
+      'Middle Name': 'middle_name', 'Title': 'name_prefix', 'Suffix': 'name_suffix', // Outlook's "Title" is Mr./Dr., not the job title
+      'E-mail 2 Address': 'email_2', 'E-mail 3 Address': 'email_2',
       'E-mail Address': 'email', 'Email Address': 'email',
       'Business Phone': 'office_phone', 'Mobile Phone': 'cell_phone', 'Home Phone': 'other_phone',
       'Business Street': 'street', 'Business Street 2': 'street2', 'Business City': 'city', 'Business State': 'state', 'Business Postal Code': 'zip',
